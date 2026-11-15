@@ -1,10 +1,14 @@
 import React from 'react';
 import '@/styles/globals.css';
 import type { Metadata } from 'next';
+import { SiteNavbar } from '@/components/layout/SiteNavbar';
+import { SiteFooter } from '@/components/layout/SiteFooter';
+import { SessionProvider } from '@/components/auth/SessionProvider';
+import { ThemeProvider } from '@/components/theme/ThemeProvider';
 
 export const metadata: Metadata = {
-  title: 'GitCraft — Open-Source GitHub Profile & README Studio',
-  description: 'Design, customize, and export stunning GitHub profile READMEs, live SVG stats cards, and AI-generated bios for free.',
+  title: 'GitCraft — GitHub Profile & README Studio',
+  description: 'Design, customize, and export stunning GitHub profile READMEs, live SVG stats cards, and AI-generated bios.',
 };
 
 export default function RootLayout({
@@ -13,13 +17,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-theme="default">
+    <html lang="en" data-mode="dark" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
       </head>
-      <body>{children}</body>
+      <body className="flex flex-col min-h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+        <ThemeProvider>
+          <SessionProvider>
+            <SiteNavbar />
+            <main className="flex-1">{children}</main>
+            <SiteFooter />
+          </SessionProvider>
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

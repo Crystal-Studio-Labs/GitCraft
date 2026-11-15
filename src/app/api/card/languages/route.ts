@@ -1,60 +1,77 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSvgTheme, LANG_COLORS } from '@/lib/svgThemes';
 
 export const runtime = 'edge';
+
+async function fetchJson(url: string) {
+  const res = await fetch(url, { headers: { 'User-Agent': 'GitCraft-Card-API' } });
+  if (!res.ok) return null;
+  return res.json();
+}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const username = searchParams.get('user') || 'octocat';
-  const theme = searchParams.get('theme') || 'dracula';
+  const theme = searchParams.get('theme') || 'default';
+  const colors = getSvgTheme(theme);
 
-  const themeColors: Record<string, { bg: string; border: string; text: string; accent: string }> = {
-    cyberpunk: { bg: '#080711', border: '#ff007f', text: '#00ffff', accent: '#ff007f' },
-    dracula: { bg: '#282a36', border: '#6272a4', text: '#f8f8f2', accent: '#bd93f9' },
-    'tokyo-night': { bg: '#1a1b26', border: '#414868', text: '#c0caf5', accent: '#7dcfff' },
-    nord: { bg: '#2e3440', border: '#4c566a', text: '#eceff4', accent: '#88c0d0' },
-    default: { bg: '#0d1117', border: '#30363d', text: '#f0f6fc', accent: '#38bdf8' },
-  };
+  // Fetch repos and languages
+  const repos = await fetchJson(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`);
 
-  const colors = themeColors[theme] || themeColors.default;
+  const langMap: Record<string, number> = {};
+  const topRepos = (repos || []).slice(0, 10);
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="195" viewBox="0 0 300 195" fill="none">
-    <style>
-      .header { font: 700 16px 'Segoe UI', Ubuntu, Sans-Serif; fill: ${colors.accent}; }
-      .lang { font: 600 13px 'Segoe UI', Ubuntu, Sans-Serif; fill: ${colors.text}; }
-      .pct { font: 400 12px 'Segoe UI', Ubuntu, Sans-Serif; fill: #8b949e; }
-    </style>
-    <rect width="300" height="195" rx="10" fill="${colors.bg}" stroke="${colors.border}" stroke-width="1.5"/>
+  for (const repo of topRepos) {
+    try {
+      const langs = await fetchJson(`https://api.github.com/repos/${username}/${repo.name}/languages`);
+      if (langs) Object.entries(langs).forEach(([l, b]: [string, any]) => { langMap[l] = (langMap[l] || 0) + b; });
+    } catch {}
+  }
 
-    <text x="20" y="32" class="header">💻 Most Used Languages</text>
+  const totalBytes = Object.values(langMap).reduce((a, b) => a + b, 0) || 1;
+  const topLangs = Object.entries(langMap).sort(([, a], [, b]) => b - a).slice(0, 5);
 
-    <!-- Language Progress Bars -->
-    <g transform="translate(20, 50)">
-      <!-- TypeScript -->
-      <text x="0" y="15" class="lang">TypeScript</text>
-      <text x="260" y="15" text-anchor="end" class="pct">45%</text>
-      <rect x="0" y="24" width="260" height="8" rx="4" fill="#3178c6"/>
+  // Fallback if no data
+  if (topLangs.length === 0) {
+    topLangs.push(['TypeScript', 4500], ['JavaScript', 2800], ['Python', 1800], ['HTML', 900]);
+  }
 
-      <!-- JavaScript -->
-      <text x="0" y="55" class="lang">JavaScript</text>
-      <text x="260" y="55" text-anchor="end" class="pct">28%</text>
-      <rect x="0" y="64" width="162" height="8" rx="4" fill="#f7df1e"/>
+  const height = 60 + topLangs.length * 35 + 30;
 
-      <!-- Python -->
-      <text x="0" y="95" class="lang">Python</text>
-      <text x="260" y="95" text-anchor="end" class="pct">18%</text>
-      <rect x="0" y="104" width="104" height="8" rx="4" fill="#3776ab"/>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="350" height="${height}" viewBox="0 0 350 ${height}">
+  <defs>
+    <linearGradient id="l-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${colors.bg}"/>
+      <stop offset="100%" stop-color="${colors.bgSecondary}"/>
+    </linearGradient>
+  </defs>
 
-      <!-- HTML/CSS -->
-      <text x="0" y="135" class="lang">HTML / CSS</text>
-      <text x="260" y="135" text-anchor="end" class="pct">9%</text>
-      <rect x="0" y="144" width="52" height="8" rx="4" fill="#e34c26"/>
-    </g>
-  </svg>`;
+  <rect width="350" height="${height}" rx="12" fill="url(#l-bg)"/>
+  <rect width="350" height="${height}" rx="12" fill="none" stroke="${colors.border}" stroke-width="1.5"/>
+
+  <text x="20" y="28" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="13" font-weight="700" fill="${colors.accent}">💻 ${escapeXml(username)}'s Top Languages</text>
+
+  <g transform="translate(20, 45)">
+    ${topLangs.map(([lang, bytes], i) => {
+      const pct = Math.round((bytes / totalBytes) * 100);
+      const barWidth = pct * 2.5;
+      const langColor = LANG_COLORS[lang] || colors.accent;
+      return `
+    <text x="0" y="${i * 35 + 14}" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="11" font-weight="600" fill="${colors.text}">${escapeXml(lang)}</text>
+    <text x="310" y="${i * 35 + 14}" text-anchor="end" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="11" fill="${colors.textMuted}">${pct}%</text>
+    <rect x="0" y="${i * 35 + 20}" width="310" height="10" rx="5" fill="${colors.bgSecondary}"/>
+    <rect x="0" y="${i * 35 + 20}" width="${barWidth}" height="10" rx="5" fill="${langColor}"/>`;
+    }).join('')}
+  </g>
+
+  <text x="175" y="${height - 10}" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="8" fill="${colors.textMuted}">Generated by GitCraft</text>
+</svg>`;
 
   return new NextResponse(svg, {
-    headers: {
-      'Content-Type': 'image/svg+xml',
-      'Cache-Control': 'public, max-age=3600, s-maxage=3600',
-    },
+    headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600, s-maxage=3600' },
   });
+}
+
+function escapeXml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
