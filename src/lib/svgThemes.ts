@@ -109,6 +109,58 @@ export const SVG_THEMES: Record<string, SvgThemeColors> = {
     bg: '#0d1117', bgSecondary: '#0e4429', border: '#238636',
     text: '#f0f6fc', textMuted: '#8b949e', accent: '#3fb950', accentSecondary: '#56d364',
   },
+  satan: {
+    bg: '#0d0406', bgSecondary: '#22080d', border: '#991b1b',
+    text: '#fee2e2', textMuted: '#f87171', accent: '#ef4444', accentSecondary: '#f97316',
+  },
+  neon: {
+    bg: '#050510', bgSecondary: '#0f1029', border: '#00f5ff',
+    text: '#f0fdff', textMuted: '#7dd3fc', accent: '#00f5ff', accentSecondary: '#f0abfc',
+  },
+  zen: {
+    bg: '#161a18', bgSecondary: '#212724', border: '#4f6359',
+    text: '#e6ebe8', textMuted: '#9aa8a0', accent: '#86efac', accentSecondary: '#d6d3d1',
+  },
+  winter: {
+    bg: '#0b1622', bgSecondary: '#14273b', border: '#3b6a94',
+    text: '#f0f9ff', textMuted: '#93c5fd', accent: '#7dd3fc', accentSecondary: '#e0f2fe',
+  },
+  spring: {
+    bg: '#111e16', bgSecondary: '#1c3326', border: '#4d7c5f',
+    text: '#f0fdf4', textMuted: '#86efac', accent: '#f9a8d4', accentSecondary: '#4ade80',
+  },
+  summer: {
+    bg: '#1c1308', bgSecondary: '#30200c', border: '#d97706',
+    text: '#fffbeb', textMuted: '#fcd34d', accent: '#fbbf24', accentSecondary: '#38bdf8',
+  },
+  autumn: {
+    bg: '#1a110b', bgSecondary: '#2e1c11', border: '#b45309',
+    text: '#ffedd5', textMuted: '#fdba74', accent: '#f97316', accentSecondary: '#eab308',
+  },
+  christmas: {
+    bg: '#0a1c14', bgSecondary: '#123022', border: '#b91c1c',
+    text: '#fef2f2', textMuted: '#86efac', accent: '#ef4444', accentSecondary: '#22c55e',
+  },
+  halloween: {
+    bg: '#120b18', bgSecondary: '#221230', border: '#f97316',
+    text: '#fff7ed', textMuted: '#c084fc', accent: '#fb923c', accentSecondary: '#a855f7',
+  },
+  aurora: {
+    bg: '#07131d', bgSecondary: '#0f2436', border: '#14b8a6',
+    text: '#ecfeff', textMuted: '#67e8f9', accent: '#2dd4bf', accentSecondary: '#a78bfa',
+  },
+  retro: {
+    bg: '#1f1612', bgSecondary: '#33241d', border: '#d97706',
+    text: '#fef3c7', textMuted: '#fcd34d', accent: '#f59e0b', accentSecondary: '#10b981',
+  },
+  minimal: {
+    bg: '#111113', bgSecondary: '#1b1b1f', border: '#34343a',
+    text: '#f4f4f5', textMuted: '#a1a1aa', accent: '#e4e4e7', accentSecondary: '#71717a',
+  },
+  pastel: {
+    bg: '#1f1d2b', bgSecondary: '#2c293d', border: '#7c6f9f',
+    text: '#f5f0ff', textMuted: '#c4b5fd', accent: '#f9a8d4', accentSecondary: '#a5f3fc',
+  },
 };
 
 export function getSvgTheme(theme: string): SvgThemeColors {

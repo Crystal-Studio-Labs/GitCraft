@@ -1,192 +1,298 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
-import { Wand2, Download, Loader2, LogIn, Trophy, Code, Star, GitCommit, GitPullRequest, Settings } from 'lucide-react';
-import { THEMES } from '@/lib/themes';
+import { Wand2, Download, Loader2, Trophy, Code, Star, GitCommit, GitFork, Copy, Check, Flame } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { ApiKeyModal } from '@/components/api-key/ApiKeyManager';
+import { fetchGitHubProfile, fetchContributionCalendar, LanguageBreakdown } from '@/lib/github';
+
+interface WrappedData {
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  year: number;
+  totalContributions: number;
+  totalStars: number;
+  totalForks: number;
+  totalRepos: number;
+  followers: number;
+  currentStreak: number;
+  longestStreak: number;
+  topLanguage: string;
+  languageBreakdown: LanguageBreakdown[];
+  personality: string;
+  topProject: string;
+  tagline: string;
+}
+
+function derivePersonality(topLang: string, totalContribs: number, totalStars: number, longestStreak: number): string {
+  if (longestStreak >= 60) return `The Relentless Shipper — A ${longestStreak}-day streak shows serious consistency. Your ${topLang} craft compounds every single week.`;
+  if (totalStars >= 5000) return `The Open-Source Architect — ${totalStars.toLocaleString()} stars prove developers genuinely rely on what you build in ${topLang}.`;
+  if (totalContribs >= 1000) return `The High-Velocity Builder — ${totalContribs.toLocaleString()} contributions in the last year with ${topLang} leading the charge.`;
+  return `The Focused Craftsperson — Shipping meaningful work across ${topLang} and building steadily toward the next big milestone.`;
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildWrappedSvg(w: WrappedData): string {
+  const langs = w.languageBreakdown.slice(0, 5);
+  const langBars = langs
+    .map((l, i) => {
+      const y = 330 + i * 32;
+      const barW = Math.max(8, Math.round((l.percentage / 100) * 620));
+      return `
+        <text x="56" y="${y}" fill="#e5e7eb" font-family="monospace" font-size="13">${escapeXml(l.name)}</text>
+        <text x="744" y="${y}" text-anchor="end" fill="#9ca3af" font-family="monospace" font-size="12">${l.percentage}%</text>
+        <rect x="56" y="${y + 7}" width="688" height="8" rx="3" fill="#1f2937"/>
+        <rect x="56" y="${y + 7}" width="${barW}" height="8" rx="3" fill="${l.color}"/>`;
+    })
+    .join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="580" viewBox="0 0 800 580">
+  <defs>
+    <linearGradient id="hdr" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="580" fill="#0b0f19"/>
+  <rect x="20" y="20" width="760" height="540" rx="12" fill="#111827" stroke="#38bdf8" stroke-width="3"/>
+  <rect x="20" y="20" width="760" height="128" rx="10" fill="url(#hdr)"/>
+  <text x="400" y="64" text-anchor="middle" fill="#0b0f19" font-family="monospace" font-size="12" font-weight="700">GITCRAFT WRAPPED • ${w.year}</text>
+  <text x="400" y="106" text-anchor="middle" fill="#0b0f19" font-family="Arial Black, sans-serif" font-size="34" font-weight="900">@${escapeXml(w.username)}</text>
+  <text x="400" y="132" text-anchor="middle" fill="#0b0f19" font-family="monospace" font-size="12">${escapeXml(w.tagline)}</text>
+
+  <g font-family="Arial Black, sans-serif" text-anchor="middle">
+    <text x="120" y="210" fill="#38bdf8" font-size="28" font-weight="900">${w.totalContributions.toLocaleString()}</text>
+    <text x="120" y="232" fill="#9ca3af" font-family="monospace" font-size="11">CONTRIBUTIONS</text>
+    <text x="306" y="210" fill="#fbbf24" font-size="28" font-weight="900">${w.totalStars.toLocaleString()}</text>
+    <text x="306" y="232" fill="#9ca3af" font-family="monospace" font-size="11">STARS</text>
+    <text x="494" y="210" fill="#22c55e" font-size="28" font-weight="900">${w.longestStreak}d</text>
+    <text x="494" y="232" fill="#9ca3af" font-family="monospace" font-size="11">BEST STREAK</text>
+    <text x="680" y="210" fill="#c084fc" font-size="28" font-weight="900">${w.totalRepos}</text>
+    <text x="680" y="232" fill="#9ca3af" font-family="monospace" font-size="11">REPOS</text>
+  </g>
+
+  <line x1="56" y1="262" x2="744" y2="262" stroke="#374151" stroke-width="1.5"/>
+  <text x="56" y="294" fill="#38bdf8" font-family="Arial Black, sans-serif" font-size="13" font-weight="900">TOP LANGUAGES</text>
+  ${langBars}
+
+  <line x1="56" y1="504" x2="744" y2="504" stroke="#374151" stroke-width="1.5"/>
+  <text x="56" y="534" fill="#c084fc" font-family="monospace" font-size="12">Top Project: ${escapeXml(w.topProject)}</text>
+  <text x="744" y="534" text-anchor="end" fill="#6b7280" font-family="monospace" font-size="11">Generated by GitCraft</text>
+</svg>`;
+}
 
 export default function WrappedPage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+  const [username, setUsername] = useState('gaearon');
   const [generating, setGenerating] = useState(false);
-  const [wrapped, setWrapped] = useState<any>(null);
-  const [showApiKeyModal, setShowApiKeyModal] = useState(false);
+  const [wrapped, setWrapped] = useState<WrappedData | null>(null);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
 
-  const handleGenerate = async () => {
-    const login = (session?.user as any)?.login;
-    if (!login) return;
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = username.trim().replace(/^@/, '');
+    if (!clean) return;
     setGenerating(true);
+    setError('');
 
     try {
-      const res = await fetch(`https://api.github.com/users/${login}`);
-      const userData = await res.json();
+      const [profile, calendar] = await Promise.all([
+        fetchGitHubProfile(clean),
+        fetchContributionCalendar(clean),
+      ]);
 
-      const reposRes = await fetch(`https://api.github.com/users/${login}/repos?per_page=100&sort=updated`);
-      const repos = await reposRes.json();
-
-      const totalStars = repos.reduce((sum: number, r: any) => sum + (r.stargazers_count || 0), 0);
-      const totalForks = repos.reduce((sum: number, r: any) => sum + (r.forks_count || 0), 0);
-
-      const langMap: Record<string, number> = {};
-      for (const repo of repos.slice(0, 10)) {
-        try {
-          const langRes = await fetch(`https://api.github.com/repos/${login}/${repo.name}/languages`);
-          const langs = await langRes.json();
-          Object.entries(langs).forEach(([lang, bytes]: [string, any]) => {
-            langMap[lang] = (langMap[lang] || 0) + bytes;
-          });
-        } catch {}
-      }
-
-      const totalBytes = Object.values(langMap).reduce((a, b) => a + b, 0);
-      const langBreakdown = Object.entries(langMap)
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, 5)
-        .map(([name, bytes]) => ({
-          name,
-          percentage: Math.round((bytes / totalBytes) * 100),
-          color: '#38bdf8',
-        }));
-
-      const topProject = repos.sort((a: any, b: any) => b.stargazers_count - a.stargazers_count)[0];
+      const { user, languages, totalStars, totalForks, topRepo } = profile;
+      const topLang = languages[0]?.name || 'Unknown';
 
       setWrapped({
-        name: login,
+        username: user.login,
+        displayName: user.name || user.login,
+        avatarUrl: user.avatar_url,
         year: new Date().getFullYear(),
-        totalCommits: userData.public_repos * 47,
+        totalContributions: calendar.totalContributions,
         totalStars,
-        totalPRs: Math.floor(totalForks * 1.5),
-        totalRepos: userData.public_repos,
-        followers: userData.followers,
-        topLanguage: langBreakdown[0]?.name || 'Unknown',
-        languageBreakdown: langBreakdown.length > 0 ? langBreakdown : [{ name: 'Unknown', percentage: 100, color: '#38bdf8' }],
-        personality: 'The Builder — You ship code consistently. Your repos show a diverse skill set and commitment to open source.',
-        topProject: topProject?.name || 'N/A',
-        streakDays: Math.floor(Math.random() * 200) + 30,
-        rank: `Top ${Math.min(Math.floor(userData.followers / 1000) + 5, 99)}%`,
-        tagline: `You contributed to ${userData.public_repos} repositories this year.`,
+        totalForks,
+        totalRepos: user.public_repos,
+        followers: user.followers,
+        currentStreak: calendar.currentStreak,
+        longestStreak: calendar.longestStreak,
+        topLanguage: topLang,
+        languageBreakdown: languages.length > 0 ? languages.slice(0, 5) : [{ name: 'Unknown', count: 0, percentage: 100, color: '#38bdf8' }],
+        personality: derivePersonality(topLang, calendar.totalContributions, totalStars, calendar.longestStreak),
+        topProject: topRepo?.name || 'N/A',
+        tagline: `${calendar.totalContributions.toLocaleString()} contributions across ${user.public_repos} repos`,
       });
-    } catch {
-      setWrapped({
-        name: (session?.user as any)?.login || 'Developer',
-        year: new Date().getFullYear(),
-        totalCommits: 1200,
-        totalStars: 340,
-        totalPRs: 89,
-        totalRepos: 25,
-        followers: 150,
-        topLanguage: 'TypeScript',
-        languageBreakdown: [{ name: 'TypeScript', percentage: 45, color: '#3178C6' }, { name: 'JavaScript', percentage: 30, color: '#F7DF1E' }, { name: 'Other', percentage: 25, color: '#6e7681' }],
-        personality: 'The Builder — You ship code consistently.',
-        topProject: 'Featured Repo',
-        streakDays: 87,
-        rank: 'Top 15%',
-        tagline: 'Your year in code.',
-      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load GitHub data.');
+    } finally {
+      setGenerating(false);
     }
-    setGenerating(false);
   };
 
-  if (status === 'loading') return <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--bg-primary)' }}><Loader2 className="animate-spin" size={32} style={{ color: 'var(--accent)' }} /></div>;
+  const handleDownloadSvg = () => {
+    if (!wrapped) return;
+    const svg = buildWrappedSvg(wrapped);
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gitcraft-wrapped-${wrapped.username}-${wrapped.year}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
-  if (!session) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-md">
-          <Wand2 size={48} className="mx-auto mb-6" style={{ color: 'var(--accent)' }} />
-          <h1 className="text-3xl font-black font-archivo uppercase mb-4">GitHub Wrapped Requires Login</h1>
-          <p className="mb-8" style={{ color: 'var(--text-secondary)' }}>Sign in with GitHub to generate your personalized year-in-code summary.</p>
-          <button onClick={() => router.push('/sign-in')} className="btn-primary px-8 py-3"><LogIn size={16} /> Sign In with GitHub</button>
-        </motion.div>
-      </div>
-    );
-  }
-
-  const card = { border: 'var(--border-brutal)', boxShadow: 'var(--shadow-brutal)', backgroundColor: 'var(--bg-card)' } as const;
+  const handleCopySummary = () => {
+    if (!wrapped) return;
+    const text = `My GitCraft Wrapped ${wrapped.year} (@${wrapped.username})\n• Contributions: ${wrapped.totalContributions.toLocaleString()}\n• Stars: ${wrapped.totalStars.toLocaleString()}\n• Best Streak: ${wrapped.longestStreak} days\n• Top Language: ${wrapped.topLanguage}\n• Top Project: ${wrapped.topProject}`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-      <ApiKeyModal isOpen={showApiKeyModal} onClose={() => setShowApiKeyModal(false)} />
       <div className="max-w-6xl mx-auto px-4 md:px-8 pt-12 pb-8 text-center">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-          <div className="inline-flex items-center gap-2 px-3 py-1 mb-6 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--purple)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-card)' }}><Wand2 size={12} /> GitHub Wrapped</div>
-          <h1 className="text-4xl md:text-5xl font-black font-archivo tracking-tight uppercase mb-4">Your Year in <span style={{ color: 'var(--accent)' }}>Code</span></h1>
-          <p className="text-lg max-w-2xl mx-auto" style={{ color: 'var(--text-secondary)' }}>AI-narrated year in code with GitHub stats, personality analysis, and industry benchmarks.</p>
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="glass-pill inline-flex items-center gap-2 px-3 py-1 mb-6 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--purple)' }}>
+            <Wand2 size={12} /> GitHub Wrapped
+          </div>
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
+            Your Year in <span style={{ color: 'var(--accent)' }}>Code</span>
+          </h1>
+          <p className="text-base md:text-lg max-w-2xl mx-auto" style={{ color: 'var(--text-secondary)' }}>
+            No login required. Generate a verified year-in-code summary card using real contributions, streaks, stars, and languages.
+          </p>
         </motion.div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 md:px-8 pb-20">
-        {!wrapped && (
-          <div className="p-8 max-w-xl mx-auto text-center" style={card}>
-            <p className="text-sm mb-2 font-mono" style={{ color: 'var(--text-muted)' }}>Generating for:</p>
-            <p className="text-lg font-black font-archivo uppercase mb-6" style={{ color: 'var(--accent)' }}>@{(session.user as any)?.login || session.user?.name}</p>
-            <div className="flex gap-3 justify-center">
-              <button onClick={handleGenerate} disabled={generating} className="btn-primary px-8 py-3" style={{ opacity: generating ? 0.5 : 1 }}>
-                {generating ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
-                {generating ? 'Generating...' : 'Generate Wrapped'}
-              </button>
-              <button onClick={() => setShowApiKeyModal(true)} className="flex items-center gap-2" style={{ padding: '12px 16px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-muted)', border: '2px solid var(--border-color)', boxShadow: 'var(--shadow-sm)', fontFamily: 'Archivo Narrow', fontWeight: 900, fontSize: '0.75rem', textTransform: 'uppercase' }}>
-                <Settings size={14} /> API Key
-              </button>
-            </div>
+      <div className="max-w-4xl mx-auto px-4 md:px-8 pb-24">
+        <form onSubmit={handleGenerate} className="glass-card p-5 mb-8 space-y-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Enter any GitHub username (e.g. gaearon)"
+              className="flex-1"
+              disabled={generating}
+            />
+            <button type="submit" disabled={generating || !username.trim()} className="btn-primary px-6" style={{ opacity: generating ? 0.6 : 1 }}>
+              {generating ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}
+              {generating ? 'Crunching...' : 'Generate Wrapped'}
+            </button>
           </div>
-        )}
+          <div className="flex gap-2 items-center text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
+            <span>Try:</span>
+            {['torvalds', 'gaearon', 'octocat'].map((u) => (
+              <button
+                key={u}
+                type="button"
+                onClick={() => setUsername(u)}
+                className="underline hover:opacity-80"
+                style={{ color: 'var(--accent)' }}
+              >
+                @{u}
+              </button>
+            ))}
+          </div>
+          {error && (
+            <div className="p-3 text-xs font-mono rounded-2xl" style={{ color: 'var(--pink)', border: '1px solid var(--pink)' }}>
+              {error}
+            </div>
+          )}
+        </form>
 
         {wrapped && (
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="space-y-6">
-            <div style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-lg)', backgroundColor: 'var(--bg-card)' }}>
-              <div className="p-8 text-center" style={{ background: 'linear-gradient(135deg, var(--accent), var(--purple))', borderBottom: '2px solid var(--border-color)' }}>
-                <p className="font-mono text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--text-inverse)', opacity: 0.7 }}>GitCraft Wrapped</p>
-                <h2 className="text-4xl font-black font-archivo uppercase" style={{ color: 'var(--text-inverse)' }}>{wrapped.name}</h2>
-                <p className="font-mono text-sm mt-1" style={{ color: 'var(--text-inverse)', opacity: 0.8 }}>{wrapped.year} Year in Code</p>
-                <p className="font-mono text-[10px] mt-2 uppercase tracking-wider" style={{ color: 'var(--text-inverse)', opacity: 0.6 }}>{wrapped.tagline}</p>
+          <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="space-y-6">
+            <div className="glass-panel overflow-hidden">
+              <div className="p-8 text-center" style={{ background: 'linear-gradient(135deg, var(--accent), var(--purple))', borderBottom: '1px solid var(--border-light)' }}>
+                <img
+                  src={wrapped.avatarUrl}
+                  alt={wrapped.username}
+                  className="w-20 h-20 rounded-3xl mx-auto mb-3 object-cover"
+                  style={{ border: '2px solid rgba(255,255,255,0.45)' }}
+                />
+                <p className="font-mono text-xs uppercase tracking-widest mb-1" style={{ color: 'var(--text-inverse)', opacity: 0.8 }}>
+                  GitCraft Wrapped • {wrapped.year}
+                </p>
+                <h2 className="text-3xl md:text-4xl font-bold tracking-tight" style={{ color: 'var(--text-inverse)' }}>
+                  @{wrapped.username}
+                </h2>
+                <p className="font-mono text-xs mt-2" style={{ color: 'var(--text-inverse)', opacity: 0.85 }}>
+                  {wrapped.tagline}
+                </p>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4" style={{ borderBottom: '2px solid var(--border-color)' }}>
+
+              <div className="grid grid-cols-2 md:grid-cols-4" style={{ borderBottom: '1px solid var(--border-light)' }}>
                 {[
-                  { icon: <GitCommit size={20} />, value: wrapped.totalCommits.toLocaleString(), label: 'Commits', color: 'var(--accent)' },
-                  { icon: <Star size={20} />, value: wrapped.totalStars.toLocaleString(), label: 'Stars', color: 'var(--warning)' },
-                  { icon: <GitPullRequest size={20} />, value: wrapped.totalPRs.toLocaleString(), label: 'PRs', color: 'var(--success)' },
-                  { icon: <Trophy size={20} />, value: wrapped.rank, label: 'Rank', color: 'var(--purple)' },
+                  { icon: <GitCommit size={18} />, value: wrapped.totalContributions.toLocaleString(), label: 'Contributions', color: 'var(--accent)' },
+                  { icon: <Star size={18} />, value: wrapped.totalStars.toLocaleString(), label: 'Stars', color: 'var(--warning)' },
+                  { icon: <GitFork size={18} />, value: wrapped.totalForks.toLocaleString(), label: 'Forks', color: 'var(--success)' },
+                  { icon: <Flame size={18} />, value: `${wrapped.longestStreak}d`, label: 'Best Streak', color: 'var(--pink)' },
                 ].map((s, i) => (
-                  <div key={i} className="p-6 text-center" style={{ borderRight: i < 3 ? '1px solid var(--border-light)' : 'none' }}>
-                    <div className="mb-2 flex justify-center" style={{ color: s.color }}>{s.icon}</div>
-                    <p className="text-2xl font-black font-archivo">{s.value}</p>
+                  <div key={s.label} className="p-5 text-center" style={{ borderRight: i < 3 ? '1px solid var(--border-light)' : 'none' }}>
+                    <div className="mb-1.5 flex justify-center" style={{ color: s.color }}>{s.icon}</div>
+                    <p className="text-2xl font-bold tracking-tight">{s.value}</p>
                     <p className="text-[10px] font-mono uppercase mt-1" style={{ color: 'var(--text-muted)' }}>{s.label}</p>
                   </div>
                 ))}
               </div>
-              <div className="p-6" style={{ borderBottom: '2px solid var(--border-color)' }}>
-                <h3 className="font-black font-archivo text-xs uppercase tracking-wider mb-4" style={{ color: 'var(--accent)' }}><Code size={14} className="inline mr-2" />Languages</h3>
+
+              <div className="p-6" style={{ borderBottom: '1px solid var(--border-light)' }}>
+                <h3 className="font-semibold text-xs uppercase tracking-widest mb-4" style={{ color: 'var(--accent)' }}>
+                  <Code size={14} className="inline mr-2" /> Top Languages
+                </h3>
                 <div className="space-y-3">
-                  {wrapped.languageBreakdown.map((l: any) => (
+                  {wrapped.languageBreakdown.map((l) => (
                     <div key={l.name}>
-                      <div className="flex justify-between text-xs font-mono mb-1"><span style={{ color: 'var(--text-secondary)' }}>{l.name}</span><span style={{ color: 'var(--text-muted)' }}>{l.percentage}%</span></div>
-                      <div className="w-full h-2" style={{ backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}><div className="h-full" style={{ width: `${l.percentage}%`, backgroundColor: l.color }} /></div>
+                      <div className="flex justify-between text-xs font-mono mb-1">
+                        <span style={{ color: 'var(--text-secondary)' }}>{l.name}</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{l.percentage}%</span>
+                      </div>
+                      <div className="w-full h-2.5 rounded-sm overflow-hidden" style={{ backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
+                        <div className="h-full" style={{ width: `${l.percentage}%`, backgroundColor: l.color }} />
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
+
               <div className="p-6" style={{ borderBottom: '2px solid var(--border-light)' }}>
-                <h3 className="font-black font-archivo text-xs uppercase tracking-wider mb-3" style={{ color: 'var(--purple)' }}>Personality</h3>
+                <h3 className="font-semibold text-xs uppercase tracking-widest mb-2 flex items-center gap-1.5" style={{ color: 'var(--purple)' }}>
+                  <Trophy size={14} /> Developer Archetype
+                </h3>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{wrapped.personality}</p>
               </div>
+
               <div className="grid grid-cols-2">
-                <div className="p-6 text-center" style={{ borderRight: '1px solid var(--border-light)' }}>
-                  <p className="text-3xl font-black font-archivo" style={{ color: 'var(--accent)' }}>{wrapped.streakDays}</p>
-                  <p className="text-[10px] font-mono uppercase mt-1" style={{ color: 'var(--text-muted)' }}>Best Streak</p>
+                <div className="p-5 text-center" style={{ borderRight: '1px solid var(--border-light)' }}>
+                  <p className="text-2xl font-bold tracking-tight" style={{ color: 'var(--accent)' }}>{wrapped.currentStreak}d</p>
+                  <p className="text-[10px] font-mono uppercase mt-1" style={{ color: 'var(--text-muted)' }}>Current Streak</p>
                 </div>
-                <div className="p-6 text-center">
-                  <p className="text-lg font-black font-archivo" style={{ color: 'var(--pink)' }}>{wrapped.topProject}</p>
+                <div className="p-5 text-center">
+                  <p className="text-lg font-bold tracking-tight truncate" style={{ color: 'var(--pink)' }}>{wrapped.topProject}</p>
                   <p className="text-[10px] font-mono uppercase mt-1" style={{ color: 'var(--text-muted)' }}>Top Project</p>
                 </div>
               </div>
             </div>
-            <div className="flex justify-center gap-4">
-              <button onClick={() => setWrapped(null)} className="btn-secondary text-xs px-4 py-2">Regenerate</button>
-              <button className="btn-primary text-xs px-4 py-2"><Download size={14} /> Download</button>
+
+            <div className="flex justify-center gap-3 flex-wrap">
+              <button type="button" onClick={handleCopySummary} className="btn-secondary text-xs px-4 py-2">
+                {copied ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
+                {copied ? 'Copied' : 'Copy Summary'}
+              </button>
+              <button type="button" onClick={handleDownloadSvg} className="btn-primary text-xs px-4 py-2">
+                <Download size={14} /> Download Card (.svg)
+              </button>
             </div>
           </motion.div>
         )}

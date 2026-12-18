@@ -21,18 +21,52 @@ module.exports = {
           800: '#1e40af',
           900: '#1e3a8a',
         },
+        surface: {
+          primary: 'var(--bg-primary)',
+          secondary: 'var(--bg-secondary)',
+          glass: 'var(--glass-bg)',
+          elevated: 'var(--glass-bg-elevated)',
+        },
+        edge: {
+          DEFAULT: 'var(--glass-border)',
+          strong: 'var(--glass-border-strong)',
+        },
+        accent: {
+          DEFAULT: 'var(--accent)',
+          hover: 'var(--accent-hover)',
+          light: 'var(--accent-light)',
+        },
       },
       fontFamily: {
-        archivo: ['"Archivo Narrow"', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        display: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+      },
+      borderRadius: {
+        glass: '20px',
+        'glass-lg': '28px',
+        pill: '9999px',
+      },
+      backdropBlur: {
+        glass: '24px',
+        'glass-heavy': '32px',
       },
       boxShadow: {
-        brutal: '3px 3px 0px var(--border-color)',
-        brutalHover: '4px 4px 0px var(--border-color)',
-        brutalActive: '1px 1px 0px var(--border-color)',
+        glass: 'inset 0 1px 0 var(--glass-highlight), var(--glass-shadow)',
+        glassHover: 'inset 0 1px 0 var(--glass-highlight-strong), var(--glass-shadow-hover)',
+        glow: '0 0 32px -4px rgba(var(--accent-rgb), 0.35)',
+        soft: '0 12px 32px -8px rgba(0, 0, 0, 0.28)',
+      },
+      keyframes: {
+        'glass-sheen': {
+          '0%': { backgroundPosition: '-200% 0' },
+          '100%': { backgroundPosition: '200% 0' },
+        },
+      },
+      animation: {
+        'glass-sheen': 'glass-sheen 7s linear infinite',
       },
     },
   },
   plugins: [],
-}
+};

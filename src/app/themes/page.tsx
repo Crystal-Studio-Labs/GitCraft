@@ -14,12 +14,12 @@ export default function ThemesPage() {
       <div className="max-w-6xl mx-auto px-4 md:px-8 pt-12 pb-8 text-center">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <div
-            className="inline-flex items-center gap-2 px-3 py-1 mb-6 text-xs font-semibold uppercase tracking-wider"
-            style={{ color: 'var(--purple)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-card)' }}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 mb-6 text-xs font-medium glass-pill rounded-full"
+            style={{ color: 'var(--purple)' }}
           >
             <Palette size={12} /> Theme Gallery
           </div>
-          <h1 className="text-4xl md:text-5xl font-black font-archivo tracking-tight uppercase mb-4">
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
             GitHub Profile <span style={{ color: 'var(--accent)' }}>Themes</span>
           </h1>
           <p className="text-lg max-w-2xl mx-auto" style={{ color: 'var(--text-secondary)' }}>
@@ -39,10 +39,9 @@ export default function ThemesPage() {
               transition={{ duration: 0.4, delay: i * 0.05 }}
             >
               <div
-                className="transition-all cursor-pointer"
+                className="glass-card rounded-2xl overflow-hidden transition-all cursor-pointer"
                 style={{
-                  border: selectedTheme === theme.id ? `3px solid var(--accent)` : 'var(--border-brutal)',
-                  boxShadow: selectedTheme === theme.id ? 'var(--shadow-lg)' : 'var(--shadow-brutal)',
+                  border: selectedTheme === theme.id ? '1.5px solid var(--accent)' : '1px solid var(--border-light)',
                 }}
                 onClick={() => setSelectedTheme(selectedTheme === theme.id ? null : theme.id)}
               >
@@ -77,21 +76,21 @@ export default function ThemesPage() {
                     </div>
                   </div>
                   {selectedTheme === theme.id && (
-                    <div className="absolute top-3 right-3 w-6 h-6 flex items-center justify-center" style={{ backgroundColor: 'var(--success)', border: '2px solid var(--border-color)' }}>
+                    <div className="absolute top-3 right-3 w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--success)' }}>
                       <Check size={12} style={{ color: 'var(--text-inverse)' }} />
                     </div>
                   )}
                 </div>
-                <div className="p-4" style={{ borderTop: '2px solid var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}>
+                <div className="p-4" style={{ borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-secondary)' }}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-black font-archivo text-sm uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>{theme.name}</h3>
-                      <p className="text-[10px] font-mono mt-1 uppercase" style={{ color: 'var(--text-muted)' }}>{theme.id}</p>
+                      <h3 className="font-semibold text-sm tracking-tight" style={{ color: 'var(--text-primary)' }}>{theme.name}</h3>
+                      <p className="text-[10px] font-mono mt-0.5" style={{ color: 'var(--text-muted)' }}>{theme.id}</p>
                     </div>
-                    <div className="flex gap-1">
-                      <div className="w-4 h-4" style={{ backgroundColor: theme.bgColor, border: '1px solid var(--border-color)' }} />
-                      <div className="w-4 h-4" style={{ backgroundColor: theme.accentCyan, border: '1px solid var(--border-color)' }} />
-                      <div className="w-4 h-4" style={{ backgroundColor: theme.accentPurple, border: '1px solid var(--border-color)' }} />
+                    <div className="flex gap-1.5">
+                      <div className="w-4 h-4 rounded-full" style={{ backgroundColor: theme.bgColor, border: '1px solid var(--border-light)' }} />
+                      <div className="w-4 h-4 rounded-full" style={{ backgroundColor: theme.accentCyan, border: '1px solid var(--border-light)' }} />
+                      <div className="w-4 h-4 rounded-full" style={{ backgroundColor: theme.accentPurple, border: '1px solid var(--border-light)' }} />
                     </div>
                   </div>
                 </div>

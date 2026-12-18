@@ -1,77 +1,70 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSvgTheme, LANG_COLORS } from '@/lib/svgThemes';
+import { fetchGitHubProfile, getLanguageColor } from '@/lib/github';
+import {
+  escapeXml,
+  getLightAwareThemeColors,
+  normalizeMode,
+  renderErrorSvg,
+  SVG_CACHE_HEADERS,
+  truncate,
+} from '@/lib/svgSectionEngine';
 
 export const runtime = 'edge';
 
-async function fetchJson(url: string) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'GitCraft-Card-API' } });
-  if (!res.ok) return null;
-  return res.json();
-}
-
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const username = searchParams.get('user') || 'octocat';
+  const username = (searchParams.get('user') || searchParams.get('username') || 'octocat').trim();
   const theme = searchParams.get('theme') || 'default';
-  const colors = getSvgTheme(theme);
+  const mode = normalizeMode(searchParams.get('mode'));
+  const colors = getLightAwareThemeColors(theme, mode);
 
-  // Fetch repos and languages
-  const repos = await fetchJson(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`);
+  try {
+    const profile = await fetchGitHubProfile(username);
+    const topLangs = profile.languages.slice(0, 6);
+    const height = Math.max(130, 66 + topLangs.length * 32 + 28);
 
-  const langMap: Record<string, number> = {};
-  const topRepos = (repos || []).slice(0, 10);
-
-  for (const repo of topRepos) {
-    try {
-      const langs = await fetchJson(`https://api.github.com/repos/${username}/${repo.name}/languages`);
-      if (langs) Object.entries(langs).forEach(([l, b]: [string, any]) => { langMap[l] = (langMap[l] || 0) + b; });
-    } catch {}
-  }
-
-  const totalBytes = Object.values(langMap).reduce((a, b) => a + b, 0) || 1;
-  const topLangs = Object.entries(langMap).sort(([, a], [, b]) => b - a).slice(0, 5);
-
-  // Fallback if no data
-  if (topLangs.length === 0) {
-    topLangs.push(['TypeScript', 4500], ['JavaScript', 2800], ['Python', 1800], ['HTML', 900]);
-  }
-
-  const height = 60 + topLangs.length * 35 + 30;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="350" height="${height}" viewBox="0 0 350 ${height}">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="380" height="${height}" viewBox="0 0 380 ${height}" role="img">
   <defs>
     <linearGradient id="l-bg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="${colors.bg}"/>
       <stop offset="100%" stop-color="${colors.bgSecondary}"/>
     </linearGradient>
   </defs>
+  <style>
+    text { font-family: 'Inter','Segoe UI',system-ui,Ubuntu,sans-serif; }
+    @keyframes barIn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    .bar { transform-origin: left center; animation: barIn 0.7s ease-out both; }
+  </style>
 
-  <rect width="350" height="${height}" rx="12" fill="url(#l-bg)"/>
-  <rect width="350" height="${height}" rx="12" fill="none" stroke="${colors.border}" stroke-width="1.5"/>
+  <rect x="1" y="1" width="378" height="${height - 2}" rx="10" fill="url(#l-bg)" stroke="${colors.border}" stroke-width="2"/>
 
-  <text x="20" y="28" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="13" font-weight="700" fill="${colors.accent}">💻 ${escapeXml(username)}'s Top Languages</text>
+  <text x="20" y="30" font-size="13" font-weight="700" fill="${colors.accent}">${escapeXml(username)}'s Top Languages</text>
+  <text x="360" y="30" text-anchor="end" font-size="9" fill="${colors.textMuted}">${mode.toUpperCase()}</text>
 
-  <g transform="translate(20, 45)">
-    ${topLangs.map(([lang, bytes], i) => {
-      const pct = Math.round((bytes / totalBytes) * 100);
-      const barWidth = pct * 2.5;
-      const langColor = LANG_COLORS[lang] || colors.accent;
-      return `
-    <text x="0" y="${i * 35 + 14}" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="11" font-weight="600" fill="${colors.text}">${escapeXml(lang)}</text>
-    <text x="310" y="${i * 35 + 14}" text-anchor="end" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="11" fill="${colors.textMuted}">${pct}%</text>
-    <rect x="0" y="${i * 35 + 20}" width="310" height="10" rx="5" fill="${colors.bgSecondary}"/>
-    <rect x="0" y="${i * 35 + 20}" width="${barWidth}" height="10" rx="5" fill="${langColor}"/>`;
-    }).join('')}
+  <g transform="translate(20, 48)">
+    ${
+      topLangs.length > 0
+        ? topLangs
+            .map((lang, i) => {
+              const barWidth = Math.max(4, Math.round((lang.percentage / 100) * 340));
+              const langColor = lang.color || getLanguageColor(lang.name) || colors.accent;
+              return `
+    <text x="0" y="${i * 32 + 12}" font-size="11" font-weight="600" fill="${colors.text}">${escapeXml(truncate(lang.name, 20))}</text>
+    <text x="340" y="${i * 32 + 12}" text-anchor="end" font-size="11" fill="${colors.textMuted}">${lang.percentage}%</text>
+    <rect x="0" y="${i * 32 + 18}" width="340" height="9" rx="4" fill="${colors.bgSecondary}" stroke="${colors.border}" stroke-width="0.4"/>
+    <rect x="0" y="${i * 32 + 18}" width="${barWidth}" height="9" rx="4" fill="${langColor}" class="bar"/>`;
+            })
+            .join('')
+        : `<text x="0" y="28" font-size="11.5" fill="${colors.textMuted}">No public repository language data found.</text>`
+    }
   </g>
 
-  <text x="175" y="${height - 10}" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="8" fill="${colors.textMuted}">Generated by GitCraft</text>
+  <text x="190" y="${height - 12}" text-anchor="middle" font-size="8" fill="${colors.textMuted}">Live GitHub languages • Generated by GitCraft</text>
 </svg>`;
 
-  return new NextResponse(svg, {
-    headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600, s-maxage=3600' },
-  });
-}
-
-function escapeXml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return new NextResponse(svg, { headers: SVG_CACHE_HEADERS });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to fetch languages';
+    return new NextResponse(renderErrorSvg(message, theme, mode), { status: 200, headers: SVG_CACHE_HEADERS });
+  }
 }

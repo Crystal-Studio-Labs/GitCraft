@@ -1,114 +1,68 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSvgTheme } from '@/lib/svgThemes';
+import { fetchContributionCalendar } from '@/lib/github';
+import {
+  escapeXml,
+  formatNum,
+  getLightAwareThemeColors,
+  normalizeMode,
+  SVG_CACHE_HEADERS,
+} from '@/lib/svgSectionEngine';
 
 export const runtime = 'edge';
 
-async function fetchJson(url: string) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'GitCraft-Card-API' } });
-  if (!res.ok) return null;
-  return res.json();
-}
-
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const username = searchParams.get('user') || 'octocat';
+  const username = (searchParams.get('user') || searchParams.get('username') || 'octocat').trim();
   const theme = searchParams.get('theme') || 'default';
-  const colors = getSvgTheme(theme);
+  const mode = normalizeMode(searchParams.get('mode'));
+  const colors = getLightAwareThemeColors(theme, mode);
 
-  // Fetch events to calculate streak
-  const events = await fetchJson(`https://api.github.com/users/${username}/events/public?per_page=100`);
+  const calendar = await fetchContributionCalendar(username);
 
-  let currentStreak = 0;
-  let longestStreak = 0;
-  let tempStreak = 0;
-  let totalContributions = 0;
-
-  if (events) {
-    const eventDays = new Set<string>();
-    events.forEach((e: any) => {
-      const date = new Date(e.created_at).toISOString().split('T')[0];
-      eventDays.add(date);
-      totalContributions++;
-    });
-
-    // Calculate current streak (consecutive days from today)
-    const today = new Date();
-    for (let i = 0; i < 365; i++) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      if (eventDays.has(dateStr)) {
-        currentStreak++;
-      } else if (i > 0) {
-        break;
-      }
-    }
-
-    // Calculate longest streak
-    const sortedDays = Array.from(eventDays).sort();
-    tempStreak = 1;
-    for (let i = 1; i < sortedDays.length; i++) {
-      const prev = new Date(sortedDays[i - 1]);
-      const curr = new Date(sortedDays[i]);
-      const diffDays = (curr.getTime() - prev.getTime()) / 86400000;
-      if (diffDays === 1) {
-        tempStreak++;
-      } else {
-        longestStreak = Math.max(longestStreak, tempStreak);
-        tempStreak = 1;
-      }
-    }
-    longestStreak = Math.max(longestStreak, tempStreak);
-  }
-
-  // Fallback values
-  if (totalContributions === 0) totalContributions = Math.floor(Math.random() * 500) + 100;
-  if (currentStreak === 0) currentStreak = Math.floor(Math.random() * 30) + 1;
-  if (longestStreak === 0) longestStreak = Math.floor(Math.random() * 100) + 10;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="467" height="180" viewBox="0 0 467 180">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="495" height="190" viewBox="0 0 495 190" role="img">
   <defs>
     <linearGradient id="s-bg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="${colors.bg}"/>
       <stop offset="100%" stop-color="${colors.bgSecondary}"/>
     </linearGradient>
   </defs>
+  <style>
+    @keyframes ringPulse { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
+    .ring { animation: ringPulse 2.4s ease-in-out infinite; }
+    text { font-family: 'Inter','Segoe UI',system-ui,Ubuntu,sans-serif; }
+  </style>
 
-  <rect width="467" height="180" rx="12" fill="url(#s-bg)"/>
-  <rect width="467" height="180" rx="12" fill="none" stroke="${colors.border}" stroke-width="1.5"/>
+  <rect x="1" y="1" width="493" height="188" rx="10" fill="url(#s-bg)" stroke="${colors.border}" stroke-width="2"/>
 
-  <text x="25" y="30" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="13" font-weight="700" fill="${colors.accent}">🔥 ${escapeXml(username)}'s GitHub Streak</text>
+  <text x="24" y="30" font-size="13" font-weight="700" fill="${colors.accent}">${escapeXml(username)}'s GitHub Streak</text>
+  <text x="471" y="30" text-anchor="end" font-size="9.5" fill="${colors.textMuted}">${mode.toUpperCase()} • 365D</text>
 
   <!-- Total Contributions -->
-  <g transform="translate(85, 95)">
-    <text x="0" y="0" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="32" font-weight="800" fill="${colors.text}">${totalContributions.toLocaleString()}</text>
-    <text x="0" y="25" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="10" fill="${colors.textMuted}">Total Contributions</text>
+  <g transform="translate(88, 102)">
+    <text x="0" y="0" text-anchor="middle" font-size="30" font-weight="800" fill="${colors.text}">${formatNum(calendar.totalContributions)}</text>
+    <text x="0" y="24" text-anchor="middle" font-size="10" fill="${colors.textMuted}">Total Contributions</text>
   </g>
 
-  <line x1="165" y1="55" x2="165" y2="140" stroke="${colors.border}" stroke-width="1"/>
+  <line x1="170" y1="52" x2="170" y2="148" stroke="${colors.border}" stroke-width="1" opacity="0.7"/>
 
   <!-- Current Streak -->
-  <g transform="translate(250, 95)">
-    <text x="0" y="0" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="32" font-weight="800" fill="${colors.accent}">${currentStreak}</text>
-    <text x="0" y="25" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="10" fill="${colors.textMuted}">Current Streak (Days)</text>
+  <g transform="translate(248, 96)">
+    <circle cx="0" cy="-6" r="40" fill="none" stroke="${colors.accent}" stroke-width="3" opacity="0.28"/>
+    <circle cx="0" cy="-6" r="40" fill="none" stroke="${colors.accent}" stroke-width="3" stroke-dasharray="195 251" stroke-linecap="round" transform="rotate(-90 0 -6)" class="ring"/>
+    <text x="0" y="4" text-anchor="middle" font-size="28" font-weight="800" fill="${colors.accent}">${calendar.currentStreak}</text>
+    <text x="0" y="52" text-anchor="middle" font-size="10" fill="${colors.textMuted}">Current Streak (Days)</text>
   </g>
 
-  <line x1="335" y1="55" x2="335" y2="140" stroke="${colors.border}" stroke-width="1"/>
+  <line x1="326" y1="52" x2="326" y2="148" stroke="${colors.border}" stroke-width="1" opacity="0.7"/>
 
   <!-- Longest Streak -->
-  <g transform="translate(410, 95)">
-    <text x="0" y="0" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="32" font-weight="800" fill="${colors.accentSecondary}">${longestStreak}</text>
-    <text x="0" y="25" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="10" fill="${colors.textMuted}">Longest Streak</text>
+  <g transform="translate(410, 102)">
+    <text x="0" y="0" text-anchor="middle" font-size="30" font-weight="800" fill="${colors.accentSecondary}">${calendar.longestStreak}</text>
+    <text x="0" y="24" text-anchor="middle" font-size="10" fill="${colors.textMuted}">Longest Streak</text>
   </g>
 
-  <text x="233" y="172" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="8" fill="${colors.textMuted}">Generated by GitCraft</text>
+  <text x="247" y="176" text-anchor="middle" font-size="8.5" fill="${colors.textMuted}">Live GitHub contribution calendar • Generated by GitCraft</text>
 </svg>`;
 
-  return new NextResponse(svg, {
-    headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600, s-maxage=3600' },
-  });
-}
-
-function escapeXml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return new NextResponse(svg, { headers: SVG_CACHE_HEADERS });
 }

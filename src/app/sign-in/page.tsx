@@ -11,20 +11,20 @@ export default function SignInPage() {
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
         <div className="text-center mb-8">
           <div
-            className="w-14 h-14 flex items-center justify-center mx-auto mb-4"
-            style={{ backgroundColor: 'var(--accent)', border: '3px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}
+            className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
+            style={{ backgroundColor: 'var(--accent)', boxShadow: '0 12px 32px rgba(56,189,248,0.28)' }}
           >
-            <span className="font-black font-archivo text-xl" style={{ color: 'var(--text-inverse)' }}>GC</span>
+            <span className="font-bold text-xl" style={{ color: 'var(--text-inverse)' }}>GC</span>
           </div>
-          <h1 className="text-2xl font-black font-archivo uppercase tracking-wider mb-2">Welcome to GitCraft</h1>
-          <p className="text-sm font-mono" style={{ color: 'var(--text-muted)' }}>Sign in to access the full studio experience</p>
+          <h1 className="text-2xl font-bold tracking-tight mb-2">Welcome to GitCraft</h1>
+          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Sign in to save preferences and sync your workspace</p>
         </div>
 
-        <div className="p-8" style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-lg)', backgroundColor: 'var(--bg-card)' }}>
+        <div className="glass-panel rounded-3xl p-8">
           <button
             onClick={() => signIn('github', { callbackUrl: '/cards' })}
-            className="w-full px-6 py-4 font-black font-archivo text-sm uppercase tracking-wider flex items-center justify-center gap-3 transition-all"
-            style={{ backgroundColor: '#24292e', color: '#ffffff', border: '2px solid var(--border-color)', boxShadow: 'var(--shadow-brutal)' }}
+            className="w-full px-6 py-4 rounded-full font-semibold text-sm flex items-center justify-center gap-3 transition-all hover:opacity-95"
+            style={{ backgroundColor: '#1f2937', color: '#ffffff', border: '1px solid rgba(255,255,255,0.18)' }}
           >
             <Github size={20} /> Sign in with GitHub <ArrowRight size={16} />
           </button>
@@ -41,7 +41,7 @@ export default function SignInPage() {
             { icon: <Sparkles size={16} />, label: 'AI Tools' },
             { icon: <Shield size={16} />, label: 'Secure' },
           ].map((f, i) => (
-            <div key={i} className="p-3 text-center" style={{ border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-card)' }}>
+            <div key={i} className="glass-card rounded-2xl p-3 text-center">
               <div className="mb-1 flex justify-center" style={{ color: 'var(--accent)' }}>{f.icon}</div>
               <p className="text-[9px] font-mono uppercase" style={{ color: 'var(--text-muted)' }}>{f.label}</p>
             </div>

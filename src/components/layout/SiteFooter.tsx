@@ -6,43 +6,47 @@ import { Heart, Terminal, Github } from 'lucide-react';
 
 export const SiteFooter: React.FC = () => {
   return (
-    <footer style={{ borderTop: '2px solid var(--border-color)', backgroundColor: 'var(--bg-secondary)' }} className="mt-20">
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-12">
+    <footer className="mt-24 px-3 pb-28 md:px-6">
+      <div className="max-w-7xl mx-auto px-6 md:px-10 py-12 glass-panel">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand */}
           <div className="md:col-span-1">
             <div className="flex items-center gap-3 mb-4">
               <div
-                className="w-9 h-9 flex items-center justify-center"
-                style={{ backgroundColor: 'var(--accent)', border: '2px solid var(--border-color)', boxShadow: 'var(--shadow-sm)' }}
+                className="w-9 h-9 rounded-full flex items-center justify-center"
+                style={{
+                  background: 'linear-gradient(135deg, var(--accent) 0%, #6366f1 100%)',
+                  border: '1px solid rgba(255,255,255,0.28)',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.42), 0 8px 20px -6px rgba(var(--accent-rgb), 0.5)',
+                }}
               >
-                <span className="font-black font-archivo text-sm" style={{ color: 'var(--text-inverse)' }}>GC</span>
+                <span className="font-bold text-xs tracking-tight text-white">GC</span>
               </div>
-              <span className="font-black font-archivo text-lg uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>
+              <span className="font-bold text-lg tracking-tight" style={{ color: 'var(--text-primary)' }}>
                 GitCraft
               </span>
             </div>
-            <p className="text-xs font-mono leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              GitHub profile toolkit. Design, customize, and export stunning READMEs, cards, and avatars.
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              GitHub profile studio crafted with Apple Liquid Glass. Design, customize, and export luminous READMEs, cards, skins, and avatars.
             </p>
           </div>
 
           {/* Tools */}
           <div>
-            <h4 className="font-black font-archivo text-xs uppercase tracking-wider mb-4" style={{ color: 'var(--accent)' }}>
+            <h4 className="font-semibold text-xs tracking-wide uppercase mb-4" style={{ color: 'var(--accent)' }}>
               Tools
             </h4>
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               {[
                 { href: '/cards', label: 'Card Studio' },
                 { href: '/themes', label: 'Themes' },
+                { href: '/skins/repo', label: 'Repo Skins' },
+                { href: '/skins/widgets', label: 'Widgets Gallery' },
                 { href: '/avatar', label: 'Avatar Studio' },
                 { href: '/ai', label: 'AI Profile Lab' },
-                { href: '/wrapped', label: 'GitHub Wrapped' },
-                { href: '/daily', label: 'Daily Dev Card' },
               ].map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="text-xs font-mono transition-colors" style={{ color: 'var(--text-muted)' }}>
+                  <Link href={link.href} className="text-xs transition-colors hover:underline" style={{ color: 'var(--text-secondary)' }}>
                     {link.label}
                   </Link>
                 </li>
@@ -52,19 +56,20 @@ export const SiteFooter: React.FC = () => {
 
           {/* Resources */}
           <div>
-            <h4 className="font-black font-archivo text-xs uppercase tracking-wider mb-4" style={{ color: 'var(--purple)' }}>
-              Resources
+            <h4 className="font-semibold text-xs tracking-wide uppercase mb-4" style={{ color: 'var(--purple)' }}>
+              Studio Labs
             </h4>
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               {[
+                { href: '/visualize', label: 'Repo Visualizer' },
+                { href: '/roast', label: 'Profile Roast' },
+                { href: '/wrapped', label: 'GitHub Wrapped' },
+                { href: '/templates', label: 'Templates' },
                 { href: '/readme-generator', label: 'README Generator' },
                 { href: '/readme-agent', label: 'README Agent' },
-                { href: '/visualize', label: 'Repo Visualizer' },
-                { href: '/erased', label: 'Erased Tool' },
-                { href: '/extension', label: 'Chrome Extension' },
               ].map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="text-xs font-mono transition-colors" style={{ color: 'var(--text-muted)' }}>
+                  <Link href={link.href} className="text-xs transition-colors hover:underline" style={{ color: 'var(--text-secondary)' }}>
                     {link.label}
                   </Link>
                 </li>
@@ -72,15 +77,25 @@ export const SiteFooter: React.FC = () => {
             </ul>
           </div>
 
-          {/* Company */}
+          {/* Project */}
           <div>
-            <h4 className="font-black font-archivo text-xs uppercase tracking-wider mb-4" style={{ color: 'var(--pink)' }}>
+            <h4 className="font-semibold text-xs tracking-wide uppercase mb-4" style={{ color: 'var(--pink)' }}>
               Project
             </h4>
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               <li>
-                <Link href="/about" className="text-xs font-mono transition-colors" style={{ color: 'var(--text-muted)' }}>
+                <Link href="/about" className="text-xs transition-colors hover:underline" style={{ color: 'var(--text-secondary)' }}>
                   About
+                </Link>
+              </li>
+              <li>
+                <Link href="/daily" className="text-xs transition-colors hover:underline" style={{ color: 'var(--text-secondary)' }}>
+                  Daily Dev Card
+                </Link>
+              </li>
+              <li>
+                <Link href="/extension" className="text-xs transition-colors hover:underline" style={{ color: 'var(--text-secondary)' }}>
+                  Chrome Extension
                 </Link>
               </li>
               <li>
@@ -88,50 +103,50 @@ export const SiteFooter: React.FC = () => {
                   href="https://github.com/Crystal-Studio-Labs"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs font-mono transition-colors flex items-center gap-1"
-                  style={{ color: 'var(--text-muted)' }}
+                  className="text-xs transition-colors hover:underline flex items-center gap-1.5"
+                  style={{ color: 'var(--text-secondary)' }}
                 >
-                  <Github size={10} /> GitHub
+                  <Github size={11} /> GitHub
                 </a>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom bar — Developer Credits */}
+        {/* Bottom bar */}
         <div
-          className="mt-12 pt-6 flex flex-col md:flex-row items-center justify-between gap-4"
+          className="mt-10 pt-6 flex flex-col md:flex-row items-center justify-between gap-4"
           style={{ borderTop: '1px solid var(--border-light)' }}
         >
-          <p className="text-[10px] font-mono uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-            <Terminal size={10} /> GitCraft &copy; {new Date().getFullYear()}
+          <p className="text-[11px] font-mono flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+            <Terminal size={11} /> GitCraft &copy; {new Date().getFullYear()}
           </p>
 
-          <div className="flex items-center gap-4 text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+          <div className="flex items-center gap-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>
             <span>Developed by</span>
             <a
               href="https://sahooshuvranshu.is-a.dev"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-bold transition-colors hover:underline"
+              className="font-semibold transition-colors hover:underline"
               style={{ color: 'var(--accent)' }}
             >
               SahooShuvranshu
             </a>
-            <span>&</span>
+            <span>&amp;</span>
             <a
               href="https://github.com/Crystal-Studio-Labs"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-bold transition-colors hover:underline flex items-center gap-1"
+              className="font-semibold transition-colors hover:underline flex items-center gap-1"
               style={{ color: 'var(--accent)' }}
             >
-              <Github size={10} /> Crystal Studio Labs
+              <Github size={11} /> Crystal Studio Labs
             </a>
           </div>
 
-          <p className="text-[10px] font-mono uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-            Built with <Heart size={10} style={{ color: 'var(--danger)' }} /> for developers
+          <p className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+            Built with <Heart size={11} style={{ color: 'var(--danger)' }} /> for developers
           </p>
         </div>
       </div>

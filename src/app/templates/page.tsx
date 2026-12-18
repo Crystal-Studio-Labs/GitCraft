@@ -2,14 +2,32 @@
 
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FileText, ArrowLeft, Github, Sparkles, LayoutGrid, Filter, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Github,
+  Sparkles,
+  LayoutGrid,
+  Filter,
+  X,
+  SunMoon,
+  Layers,
+  Wand2,
+} from 'lucide-react';
 import Link from 'next/link';
-import { README_TEMPLATES, type ReadmeTemplate } from '@/lib/readmeTemplates';
+import {
+  README_TEMPLATES,
+  DESIGN_SKINS,
+  DESIGN_STYLES,
+  type ReadmeTemplate,
+  type DesignSkinId,
+  type DesignStyleId,
+  type DisplayMode,
+} from '@/lib/readmeTemplates';
 import { ReadmePreview } from '@/components/templates/ReadmePreview';
 import { SVG_THEMES } from '@/lib/svgThemes';
 
 const THEME_NAMES = Object.keys(SVG_THEMES);
-const ALL_TAGS = Array.from(new Set(README_TEMPLATES.flatMap((t) => t.tags)));
+const ALL_TAGS = Array.from(new Set(README_TEMPLATES.flatMap((t) => t.tags))).sort();
 const DIFFICULTY_COLORS: Record<string, string> = {
   beginner: '#3fb950',
   intermediate: '#d29922',
@@ -19,7 +37,10 @@ const DIFFICULTY_COLORS: Record<string, string> = {
 export default function TemplatesPage() {
   const [username, setUsername] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<ReadmeTemplate>(README_TEMPLATES[0]);
-  const [selectedTheme, setSelectedTheme] = useState('default');
+  const [selectedTheme, setSelectedTheme] = useState<string>(README_TEMPLATES[0].recommendedTheme || 'default');
+  const [selectedSkin, setSelectedSkin] = useState<DesignSkinId>(README_TEMPLATES[0].skin);
+  const [selectedStyle, setSelectedStyle] = useState<DesignStyleId>(README_TEMPLATES[0].style);
+  const [mode, setMode] = useState<DisplayMode>('dark');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
 
@@ -28,107 +49,191 @@ export default function TemplatesPage() {
     return README_TEMPLATES.filter((t) => t.tags.includes(activeTag));
   }, [activeTag]);
 
-  const handleGenerate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (username.trim()) {
-      setShowPreview(true);
+  const handleSelectTemplate = (tpl: ReadmeTemplate) => {
+    setSelectedTemplate(tpl);
+    setSelectedSkin(tpl.skin);
+    setSelectedStyle(tpl.style);
+    if (SVG_THEMES[tpl.recommendedTheme]) {
+      setSelectedTheme(tpl.recommendedTheme);
     }
   };
 
+  const handleGenerate = (e: React.FormEvent) => {
+    e.preventDefault();
+    setShowPreview(true);
+  };
+
   return (
-    <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+    <div className="min-h-screen" style={{ color: 'var(--text-primary)' }}>
       {/* Header */}
       <div className="max-w-7xl mx-auto px-4 md:px-8 pt-8 pb-4">
         <Link
           href="/cards"
-          className="inline-flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider mb-6 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-mono font-medium mb-6 transition-colors"
           style={{ color: 'var(--text-muted)' }}
         >
-          <ArrowLeft size={12} />
+          <ArrowLeft size={13} />
           Back to Card Studio
         </Link>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
           <div
-            className="inline-flex items-center gap-2 px-3 py-1 mb-4 text-xs font-semibold uppercase tracking-wider"
-            style={{ color: 'var(--accent)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-card)' }}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 mb-4 text-xs font-medium glass-pill rounded-full"
+            style={{ color: 'var(--accent)' }}
           >
             <LayoutGrid size={12} />
-            README Templates
+            {README_TEMPLATES.length} GitSkins-Style Templates · 12 Skins · 10 Styles
           </div>
-          <h1 className="text-3xl md:text-5xl font-black font-archivo tracking-tight uppercase mb-3">
+          <h1 className="text-3xl md:text-5xl font-bold tracking-tight mb-3">
             Pick a <span style={{ color: 'var(--accent)' }}>Template</span>, Ship a Profile
           </h1>
           <p className="text-base md:text-lg max-w-2xl" style={{ color: 'var(--text-secondary)' }}>
-            Choose a pre-built README layout. Enter your GitHub username and see your full profile come to life
-            with real SVG cards, activity graphs, and achievement badges — then copy the markdown.
+            Explore {README_TEMPLATES.length} curated README layouts powered by dynamic SVG skins,
+            animated styles, and dark/light <code className="font-mono text-sm">&lt;picture&gt;</code> embeds.
           </p>
         </motion.div>
       </div>
 
-      {/* Username + Theme Input */}
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-4">
-        <motion.form
-          onSubmit={handleGenerate}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="flex flex-col gap-4"
-        >
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div
-              className="flex items-center gap-2 flex-1 px-4 py-3"
-              style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-sm)', backgroundColor: 'var(--bg-card)' }}
-            >
-              <Github size={16} style={{ color: 'var(--text-muted)' }} />
-              <span className="text-sm font-mono" style={{ color: 'var(--text-muted)' }}>github.com/</span>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="torvalds"
-                className="flex-1 bg-transparent outline-none text-sm font-mono font-semibold"
-                style={{ color: 'var(--text-primary)' }}
-              />
-            </div>
-            <button type="submit" className="btn-primary px-6 py-3 text-sm flex-shrink-0">
-              <Sparkles size={14} />
-              Preview README
-            </button>
+      {/* Controls */}
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-4 space-y-4">
+        <form onSubmit={handleGenerate} className="flex flex-col sm:flex-row gap-3">
+          <div className="glass-card rounded-full flex items-center gap-2 flex-1 px-5 py-3">
+            <Github size={16} style={{ color: 'var(--text-muted)' }} />
+            <span className="text-sm font-mono" style={{ color: 'var(--text-muted)' }}>
+              github.com/
+            </span>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="torvalds"
+              className="flex-1 bg-transparent outline-none text-sm font-mono font-semibold"
+              style={{ color: 'var(--text-primary)' }}
+            />
           </div>
 
-          {/* Theme + Tag Filter */}
-          <div className="flex flex-col sm:flex-row gap-4">
-            {/* Theme Picker */}
-            <div className="flex flex-wrap gap-1.5 items-center">
-              <span className="text-[10px] font-mono font-semibold uppercase tracking-wider mr-1" style={{ color: 'var(--text-muted)' }}>Theme:</span>
-              {THEME_NAMES.map((name) => {
-                const t = SVG_THEMES[name];
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setSelectedTheme(name)}
-                    className="flex items-center gap-1 px-2 py-1 text-[9px] font-mono font-semibold uppercase tracking-wider transition-all"
-                    style={{
-                      color: selectedTheme === name ? t.text : 'var(--text-muted)',
-                      border: selectedTheme === name ? `2px solid ${t.accent}` : '1px solid var(--border-light)',
-                      boxShadow: selectedTheme === name ? `0 0 8px ${t.accent}25` : 'none',
-                      backgroundColor: selectedTheme === name ? t.bg : 'var(--bg-card)',
-                    }}
-                  >
-                    <span className="w-2 h-2 flex-shrink-0" style={{ backgroundColor: t.accent }} />
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
+          {/* Mode Toggle */}
+          <div className="glass-panel rounded-full flex items-center gap-1 p-1">
+            <SunMoon size={13} className="ml-2 mr-1" style={{ color: 'var(--accent)' }} />
+            {(['dark', 'light', 'dual'] as DisplayMode[]).map((m) => {
+              const active = mode === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  className="px-3 py-1.5 rounded-full text-xs font-medium capitalize transition-all"
+                  style={{
+                    color: active ? 'var(--text-inverse)' : 'var(--text-muted)',
+                    backgroundColor: active ? 'var(--accent)' : 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {m === 'dual' ? 'Dual' : m}
+                </button>
+              );
+            })}
           </div>
-        </motion.form>
+
+          <button type="submit" className="btn-primary rounded-full px-6 py-3 text-sm flex-shrink-0">
+            <Sparkles size={14} />
+            Preview README
+          </button>
+        </form>
+
+        {/* Skin, Style & Theme Bar */}
+        <div className="glass-panel rounded-3xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className="inline-flex items-center gap-1.5 text-xs font-medium mr-2"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              <Layers size={12} style={{ color: 'var(--accent)' }} /> Skin:
+            </span>
+            {DESIGN_SKINS.map((s) => {
+              const active = selectedSkin === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSelectedSkin(s.id)}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1 transition-all"
+                  style={{
+                    color: active ? 'var(--text-inverse)' : 'var(--text-muted)',
+                    backgroundColor: active ? 'var(--accent)' : 'var(--bg-secondary)',
+                    border: '1px solid var(--border-light)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>{s.icon}</span> {s.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className="inline-flex items-center gap-1.5 text-xs font-medium mr-2"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              <Wand2 size={12} style={{ color: 'var(--accent)' }} /> Style:
+            </span>
+            {DESIGN_STYLES.map((st) => {
+              const active = selectedStyle === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setSelectedStyle(st.id)}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium transition-all"
+                  style={{
+                    color: active ? 'var(--accent)' : 'var(--text-muted)',
+                    backgroundColor: active ? 'var(--accent-light)' : 'transparent',
+                    border: active ? '1px solid var(--accent)' : '1px solid var(--border-light)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium mr-2" style={{ color: 'var(--text-muted)' }}>
+              Theme ({THEME_NAMES.length}):
+            </span>
+            {THEME_NAMES.map((name) => {
+              const t = SVG_THEMES[name];
+              const active = selectedTheme === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setSelectedTheme(name)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-medium transition-all"
+                  style={{
+                    color: active ? t.text : 'var(--text-muted)',
+                    border: active ? `1px solid ${t.accent}` : '1px solid var(--border-light)',
+                    backgroundColor: active ? t.bg : 'var(--bg-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: t.accent }}
+                  />
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 md:px-8 pb-20">
+      <div className="max-w-7xl mx-auto px-4 md:px-8 pb-24 pt-2">
         {showPreview ? (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -137,28 +242,34 @@ export default function TemplatesPage() {
             style={{ minHeight: '75vh' }}
           >
             {/* Template Sidebar */}
-            <div className="lg:col-span-3 space-y-2 overflow-y-auto max-h-[calc(75vh-20px)] pr-2">
-              {/* Tag Filter */}
+            <div className="lg:col-span-3 space-y-2.5 overflow-y-auto max-h-[calc(80vh-20px)] pr-1">
               <div className="mb-3">
                 <div className="flex items-center gap-2 mb-2">
-                  <Filter size={11} style={{ color: 'var(--text-muted)' }} />
-                  <span className="text-[10px] font-mono font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Filter</span>
+                  <Filter size={12} style={{ color: 'var(--text-muted)' }} />
+                  <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Filter
+                  </span>
                   {activeTag && (
-                    <button onClick={() => setActiveTag(null)} className="flex items-center gap-1 text-[9px] font-mono" style={{ color: 'var(--accent)' }}>
-                      <X size={9} /> Clear
+                    <button
+                      onClick={() => setActiveTag(null)}
+                      className="flex items-center gap-1 text-[10px] font-mono"
+                      style={{ color: 'var(--accent)', cursor: 'pointer', background: 'none', border: 'none' }}
+                    >
+                      <X size={10} /> Clear
                     </button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {ALL_TAGS.map((tag) => (
                     <button
                       key={tag}
                       onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-                      className="px-2 py-0.5 text-[9px] font-mono uppercase tracking-wider transition-all"
+                      className="px-2.5 py-0.5 rounded-full text-[10px] font-mono transition-all"
                       style={{
                         color: activeTag === tag ? 'var(--text-inverse)' : 'var(--text-muted)',
-                        backgroundColor: activeTag === tag ? 'var(--accent)' : 'var(--bg-card)',
+                        backgroundColor: activeTag === tag ? 'var(--accent)' : 'var(--bg-secondary)',
                         border: '1px solid var(--border-light)',
+                        cursor: 'pointer',
                       }}
                     >
                       {tag}
@@ -167,87 +278,101 @@ export default function TemplatesPage() {
                 </div>
               </div>
 
-              <h3 className="text-xs font-black font-archivo uppercase tracking-wider mb-2 px-1" style={{ color: 'var(--text-muted)' }}>
+              <h3 className="text-xs font-medium mb-2 px-1" style={{ color: 'var(--text-muted)' }}>
                 Templates ({filteredTemplates.length})
               </h3>
 
               <AnimatePresence mode="popLayout">
-                {filteredTemplates.map((tpl) => (
-                  <motion.button
-                    key={tpl.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.2 }}
-                    onClick={() => setSelectedTemplate(tpl)}
-                    className="w-full text-left p-3 transition-all flex items-start gap-3"
-                    style={{
-                      border: selectedTemplate.id === tpl.id ? '2px solid var(--accent)' : '1px solid var(--border-light)',
-                      boxShadow: selectedTemplate.id === tpl.id ? 'var(--shadow-md)' : 'none',
-                      backgroundColor: selectedTemplate.id === tpl.id ? 'var(--accent-light)' : 'var(--bg-card)',
-                    }}
-                  >
-                    <span className="text-xl mt-0.5">{tpl.icon}</span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold font-archivo uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>{tpl.name}</p>
-                        <span
-                          className="text-[8px] font-mono uppercase px-1.5 py-0.5"
-                          style={{ color: DIFFICULTY_COLORS[tpl.difficulty], border: `1px solid ${DIFFICULTY_COLORS[tpl.difficulty]}40`, backgroundColor: `${DIFFICULTY_COLORS[tpl.difficulty]}15` }}
-                        >
-                          {tpl.difficulty}
-                        </span>
+                {filteredTemplates.map((tpl) => {
+                  const active = selectedTemplate.id === tpl.id;
+                  return (
+                    <motion.button
+                      key={tpl.id}
+                      layout
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      transition={{ duration: 0.18 }}
+                      onClick={() => handleSelectTemplate(tpl)}
+                      className="glass-panel w-full text-left p-3.5 rounded-2xl transition-all flex items-start gap-3"
+                      style={{
+                        border: active ? '1px solid var(--accent)' : '1px solid var(--border-light)',
+                        backgroundColor: active ? 'var(--accent-light)' : undefined,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span className="text-xl mt-0.5">{tpl.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-semibold tracking-tight truncate" style={{ color: 'var(--text-primary)' }}>
+                            {tpl.name}
+                          </p>
+                          <span
+                            className="text-[9px] font-mono px-1.5 py-0.5 rounded-full flex-shrink-0"
+                            style={{
+                              color: DIFFICULTY_COLORS[tpl.difficulty],
+                              border: `1px solid ${DIFFICULTY_COLORS[tpl.difficulty]}50`,
+                              backgroundColor: `${DIFFICULTY_COLORS[tpl.difficulty]}15`,
+                            }}
+                          >
+                            {tpl.difficulty}
+                          </span>
+                        </div>
+                        <p className="text-[11px] mt-1 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+                          {tpl.description}
+                        </p>
+                        <div className="flex items-center gap-2 mt-2">
+                          <span className="text-[10px] font-mono" style={{ color: 'var(--accent)' }}>
+                            {tpl.skin} · {tpl.style}
+                          </span>
+                        </div>
                       </div>
-                      <p className="text-[10px] font-mono mt-1" style={{ color: 'var(--text-muted)' }}>{tpl.description}</p>
-                      <div className="flex items-center gap-2 mt-2">
-                        <span className="text-[9px] font-mono" style={{ color: 'var(--text-muted)' }}>{tpl.cardCount} cards · {tpl.sections.length} sections</span>
-                      </div>
-                    </div>
-                  </motion.button>
-                ))}
+                    </motion.button>
+                  );
+                })}
               </AnimatePresence>
             </div>
 
             {/* Preview Panel */}
-            <div
-              className="lg:col-span-9 overflow-hidden flex flex-col"
-              style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-brutal)', backgroundColor: 'var(--bg-card)', minHeight: '650px' }}
-            >
+            <div className="lg:col-span-9" style={{ minHeight: '650px' }}>
               <ReadmePreview
-                key={`${selectedTemplate.id}-${username}-${selectedTheme}`}
+                key={`${selectedTemplate.id}-${username}-${selectedTheme}-${selectedSkin}-${selectedStyle}-${mode}`}
                 template={selectedTemplate}
                 username={username || 'octocat'}
                 theme={selectedTheme}
+                skin={selectedSkin}
+                style={selectedStyle}
+                mode={mode}
               />
             </div>
           </motion.div>
         ) : (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="py-8">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-4">
             {/* Tag Filter */}
-            <div className="flex items-center justify-center gap-2 mb-8">
-              <Filter size={12} style={{ color: 'var(--text-muted)' }} />
-              <span className="text-[10px] font-mono font-semibold uppercase tracking-wider mr-1" style={{ color: 'var(--text-muted)' }}>Filter:</span>
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
+              <Filter size={13} style={{ color: 'var(--text-muted)' }} />
               <button
                 onClick={() => setActiveTag(null)}
-                className="px-2 py-0.5 text-[10px] font-mono uppercase transition-all"
+                className="px-3 py-1 rounded-full text-xs font-mono transition-all"
                 style={{
                   color: !activeTag ? 'var(--text-inverse)' : 'var(--text-muted)',
-                  backgroundColor: !activeTag ? 'var(--accent)' : 'var(--bg-card)',
+                  backgroundColor: !activeTag ? 'var(--accent)' : 'var(--bg-secondary)',
                   border: '1px solid var(--border-light)',
+                  cursor: 'pointer',
                 }}
               >
-                All
+                All ({README_TEMPLATES.length})
               </button>
               {ALL_TAGS.map((tag) => (
                 <button
                   key={tag}
                   onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-                  className="px-2 py-0.5 text-[10px] font-mono uppercase transition-all"
+                  className="px-3 py-1 rounded-full text-xs font-mono transition-all"
                   style={{
                     color: activeTag === tag ? 'var(--text-inverse)' : 'var(--text-muted)',
-                    backgroundColor: activeTag === tag ? 'var(--accent)' : 'var(--bg-card)',
+                    backgroundColor: activeTag === tag ? 'var(--accent)' : 'var(--bg-secondary)',
                     border: '1px solid var(--border-light)',
+                    cursor: 'pointer',
                   }}
                 >
                   {tag}
@@ -262,62 +387,65 @@ export default function TemplatesPage() {
                   <motion.div
                     key={tpl.id}
                     layout
-                    initial={{ opacity: 0, y: 15 }}
+                    initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ delay: i * 0.05 }}
-                    className="cursor-pointer transition-all hover:scale-[1.02] group"
-                    style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-brutal)', backgroundColor: 'var(--bg-card)' }}
-                    onClick={() => { setSelectedTemplate(tpl); setUsername('octocat'); setShowPreview(true); }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ delay: Math.min(i * 0.025, 0.35) }}
+                    className="glass-card rounded-3xl overflow-hidden cursor-pointer transition-transform hover:scale-[1.02] flex flex-col"
+                    onClick={() => {
+                      handleSelectTemplate(tpl);
+                      if (!username.trim()) setUsername('octocat');
+                      setShowPreview(true);
+                    }}
                   >
-                    {/* Mini Preview Thumbnail */}
-                    <div className="h-[140px] overflow-hidden relative" style={{ backgroundColor: '#0d1117', borderBottom: '2px solid var(--border-color)' }}>
-                      <div className="absolute inset-0 p-3 scale-[0.45] origin-top-left" style={{ width: '222%', height: '222%' }}>
-                        <div className="text-[14px] font-bold" style={{ color: '#f0f6fc' }}>
-                          {tpl.sections[0]?.type === 'heading' ? tpl.sections[0].text.replace('{user}', 'octocat').replace(/^#+\s*/, '') : `${tpl.icon} ${tpl.name}`}
-                        </div>
-                        <div className="mt-2 space-y-1">
-                          {tpl.sections.filter((s) => s.type === 'cards-row' || s.type === 'cards-grid').slice(0, 2).map((s, j) => (
-                            <div key={j} className="flex gap-1">
-                              {'cards' in s && s.cards?.map((c, k) => (
-                                <div key={k} className="h-6 flex-1 rounded-sm" style={{ backgroundColor: '#161b22', border: '1px solid #30363d' }} />
-                              ))}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0d1117] to-transparent" />
-                      {/* Hover overlay */}
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
-                        <span className="text-xs font-mono font-bold uppercase" style={{ color: 'var(--accent)' }}>View Template →</span>
-                      </div>
-                    </div>
-
-                    <div className="p-5">
-                      <div className="flex items-center gap-2 mb-2">
+                    <div className="p-5 flex-1">
+                      <div className="flex items-center justify-between mb-3">
                         <span className="text-2xl">{tpl.icon}</span>
-                        <h3 className="text-base font-black font-archivo uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>{tpl.name}</h3>
+                        <span
+                          className="text-[10px] font-mono px-2.5 py-0.5 rounded-full"
+                          style={{
+                            color: DIFFICULTY_COLORS[tpl.difficulty],
+                            border: `1px solid ${DIFFICULTY_COLORS[tpl.difficulty]}45`,
+                            backgroundColor: `${DIFFICULTY_COLORS[tpl.difficulty]}14`,
+                          }}
+                        >
+                          {tpl.difficulty}
+                        </span>
                       </div>
-                      <p className="text-[11px] font-mono mb-3" style={{ color: 'var(--text-muted)' }}>{tpl.description}</p>
-                      <div className="flex flex-wrap gap-1 mb-3">
+                      <h3
+                        className="text-base font-semibold tracking-tight mb-1.5"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {tpl.name}
+                      </h3>
+                      <p className="text-xs leading-relaxed mb-3" style={{ color: 'var(--text-muted)' }}>
+                        {tpl.description}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
                         {tpl.tags.map((tag) => (
-                          <span key={tag} className="px-1.5 py-0.5 text-[8px] font-mono uppercase" style={{ color: 'var(--accent)', border: '1px solid var(--border-light)', backgroundColor: 'var(--accent-light)' }}>
+                          <span
+                            key={tag}
+                            className="glass-pill px-2 py-0.5 rounded-full text-[10px] font-mono"
+                            style={{ color: 'var(--accent)' }}
+                          >
                             {tag}
                           </span>
                         ))}
                       </div>
                     </div>
-                    <div className="px-5 py-3 flex items-center justify-between" style={{ borderTop: '2px solid var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[9px] font-mono" style={{ color: 'var(--text-muted)' }}>{tpl.cardCount} cards</span>
-                        <span
-                          className="text-[8px] font-mono uppercase px-1.5 py-0.5"
-                          style={{ color: DIFFICULTY_COLORS[tpl.difficulty], border: `1px solid ${DIFFICULTY_COLORS[tpl.difficulty]}40` }}
-                        >
-                          {tpl.difficulty}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-mono font-semibold uppercase" style={{ color: 'var(--accent)' }}>Use →</span>
+                    <div
+                      className="px-5 py-3 flex items-center justify-between"
+                      style={{
+                        borderTop: '1px solid var(--border-light)',
+                        backgroundColor: 'var(--bg-secondary)',
+                      }}
+                    >
+                      <span className="text-[10px] font-mono" style={{ color: 'var(--text-muted)' }}>
+                        {tpl.skin} · {tpl.style}
+                      </span>
+                      <span className="text-xs font-medium" style={{ color: 'var(--accent)' }}>
+                        Use →
+                      </span>
                     </div>
                   </motion.div>
                 ))}

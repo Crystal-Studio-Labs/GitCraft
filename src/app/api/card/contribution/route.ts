@@ -1,99 +1,95 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSvgTheme } from '@/lib/svgThemes';
+import { fetchContributionCalendar } from '@/lib/github';
+import {
+  escapeXml,
+  formatNum,
+  getLightAwareThemeColors,
+  normalizeMode,
+  normalizeStyle,
+  SVG_CACHE_HEADERS,
+} from '@/lib/svgSectionEngine';
 
 export const runtime = 'edge';
 
-async function fetchJson(url: string) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'GitCraft-Card-API' } });
-  if (!res.ok) return null;
-  return res.json();
-}
-
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const username = searchParams.get('user') || 'octocat';
+  const username = (searchParams.get('user') || searchParams.get('username') || 'octocat').trim();
   const theme = searchParams.get('theme') || 'default';
-  const colors = getSvgTheme(theme);
+  const mode = normalizeMode(searchParams.get('mode'));
+  const style = normalizeStyle(searchParams.get('style') || 'default');
+  const colors = getLightAwareThemeColors(theme, mode);
 
-  // Fetch contribution data from GitHub
-  let contributions: number[] = [];
-  try {
-    const events = await fetchJson(`https://api.github.com/users/${username}/events/public?per_page=100`);
-    if (events) {
-      // Count events per day for last 7 days
-      const now = Date.now();
-      for (let d = 6; d >= 0; d--) {
-        const dayStart = now - (d + 1) * 86400000;
-        const dayEnd = now - d * 86400000;
-        const count = events.filter((e: any) => {
-          const t = new Date(e.created_at).getTime();
-          return t >= dayStart && t < dayEnd;
-        }).length;
-        contributions.push(Math.min(count, 4));
-      }
-    }
-  } catch {}
+  const calendar = await fetchContributionCalendar(username);
+  const weeks = calendar.weeks.slice(-52);
 
-  // Fill with mock data if API fails
-  if (contributions.length === 0) {
-    contributions = Array.from({ length: 7 }, () => Math.floor(Math.random() * 5));
-  }
-
-  const cellSize = 14;
+  const cellSize = 13;
   const cellGap = 3;
-  const weeks = 52;
-  const days = 7;
-  const width = weeks * (cellSize + cellGap) + 40;
-  const height = days * (cellSize + cellGap) + 50;
-
-  // Generate random contribution grid (simulated year)
-  const grid: number[][] = [];
-  for (let w = 0; w < weeks; w++) {
-    const week: number[] = [];
-    for (let d = 0; d < days; d++) {
-      week.push(Math.floor(Math.random() * 5));
-    }
-    grid.push(week);
-  }
+  const colCount = Math.max(1, weeks.length);
+  const width = Math.max(760, colCount * (cellSize + cellGap) + 48);
+  const height = 7 * (cellSize + cellGap) + 74;
 
   const getLevelColor = (level: number) => {
-    if (level === 0) return colors.bgSecondary;
-    if (level === 1) return `${colors.accent}33`;
-    if (level === 2) return `${colors.accent}66`;
-    if (level === 3) return `${colors.accent}aa`;
+    if (level <= 0) return mode === 'light' ? '#e2e8f0' : colors.bgSecondary;
+    if (level === 1) return `${colors.accent}44`;
+    if (level === 2) return `${colors.accent}80`;
+    if (level === 3) return `${colors.accent}bf`;
     return colors.accent;
   };
 
-  const totalContribs = grid.flat().reduce((a, b) => a + b * 3, 0);
+  const snakePath =
+    style === 'snake'
+      ? `<path d="M 4 6 H ${Math.max(40, colCount * (cellSize + cellGap) - 8)} V ${3 * (cellSize + gapValue(cellGap)) + 6} H 4 V ${6 * (cellSize + gapValue(cellGap)) + 6} H ${Math.max(40, colCount * (cellSize + cellGap) - 8)}" fill="none" stroke="${colors.accentSecondary}" stroke-width="3" stroke-linecap="round" class="snake-line"/>`
+      : '';
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <rect width="${width}" height="${height}" rx="12" fill="${colors.bg}"/>
-  <rect width="${width}" height="${height}" rx="12" fill="none" stroke="${colors.border}" stroke-width="1.5"/>
+  const cells = weeks
+    .map((week, wi) =>
+      week.contributionDays
+        .slice(0, 7)
+        .map((day, di) => {
+          const x = wi * (cellSize + cellGap);
+          const y = di * (cellSize + cellGap);
+          const delay = ((wi * 0.025 + di * 0.02) % 2.4).toFixed(2);
+          const cls = style === 'pulse' ? ` class="pulse-cell" style="animation-delay:${delay}s"` : '';
+          return `<rect x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2.5" fill="${getLevelColor(day.level)}" stroke="${colors.border}" stroke-width="0.4"${cls}><title>${escapeXml(day.date)}: ${day.contributionCount} contributions</title></rect>`;
+        })
+        .join('\n    ')
+    )
+    .join('\n    ');
 
-  <text x="20" y="22" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="12" font-weight="700" fill="${colors.text}">📊 ${escapeXml(username)}'s Contribution Graph</text>
-  <text x="${width - 20}" y="22" text-anchor="end" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="10" fill="${colors.textMuted}">${totalContribs} contributions</text>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">
+  <style>
+    @keyframes pulseCell { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+    @keyframes snakeDash { to { stroke-dashoffset: -48; } }
+    .pulse-cell { animation: pulseCell 2.6s ease-in-out infinite; }
+    .snake-line { stroke-dasharray: 10 8; animation: snakeDash 1.9s linear infinite; }
+    text { font-family: 'Inter','Segoe UI',system-ui,Ubuntu,sans-serif; }
+  </style>
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${colors.bg}" stroke="${colors.border}" stroke-width="2"/>
 
-  <g transform="translate(20, 38)">
-    ${grid.map((week, wi) =>
-      week.map((level, di) =>
-        `<rect x="${wi * (cellSize + cellGap)}" y="${di * (cellSize + cellGap)}" width="${cellSize}" height="${cellSize}" rx="2" fill="${getLevelColor(level)}" stroke="${colors.border}" stroke-width="0.5"/>`
-      ).join('\n    ')
-    ).join('\n    ')}
+  <text x="24" y="28" font-size="13" font-weight="700" fill="${colors.text}">${escapeXml(username)}'s Contribution Graph</text>
+  <text x="${width - 24}" y="28" text-anchor="end" font-size="11" fill="${colors.textMuted}">${formatNum(calendar.totalContributions)} contributions • ${calendar.currentStreak}d streak</text>
+
+  <g transform="translate(24, 42)">
+    ${cells || `<text x="0" y="54" font-size="12" fill="${colors.textMuted}">No public contribution data returned for @${escapeXml(username)}.</text>`}
+    ${snakePath}
   </g>
 
-  <!-- Legend -->
-  <g transform="translate(${width - 120}, ${height - 18})">
-    <text x="0" y="10" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="8" fill="${colors.textMuted}">Less</text>
-    ${[0, 1, 2, 3, 4].map((l, i) => `<rect x="${28 + i * 14}" y="1" width="11" height="11" rx="2" fill="${getLevelColor(l)}" stroke="${colors.border}" stroke-width="0.5"/>`).join('')}
-    <text x="104" y="10" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="8" fill="${colors.textMuted}">More</text>
+  <text x="24" y="${height - 12}" font-size="9" fill="${colors.textMuted}">Longest streak: ${calendar.longestStreak} days • Live GitHub Calendar</text>
+  <g transform="translate(${width - 134}, ${height - 22})">
+    <text x="0" y="10" font-size="8.5" fill="${colors.textMuted}">Less</text>
+    ${[0, 1, 2, 3, 4]
+      .map(
+        (l, i) =>
+          `<rect x="${28 + i * 14}" y="1" width="11" height="11" rx="2" fill="${getLevelColor(l)}" stroke="${colors.border}" stroke-width="0.4"/>`
+      )
+      .join('')}
+    <text x="103" y="10" font-size="8.5" fill="${colors.textMuted}">More</text>
   </g>
 </svg>`;
 
-  return new NextResponse(svg, {
-    headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600, s-maxage=3600' },
-  });
+  return new NextResponse(svg, { headers: SVG_CACHE_HEADERS });
 }
 
-function escapeXml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function gapValue(v: number): number {
+  return v;
 }

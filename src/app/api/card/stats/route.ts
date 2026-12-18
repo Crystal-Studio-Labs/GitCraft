@@ -1,83 +1,92 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSvgTheme } from '@/lib/svgThemes';
+import { fetchContributionCalendar, fetchGitHubProfile } from '@/lib/github';
+import {
+  escapeXml,
+  formatNum,
+  getLightAwareThemeColors,
+  normalizeMode,
+  renderErrorSvg,
+  SVG_CACHE_HEADERS,
+} from '@/lib/svgSectionEngine';
 
 export const runtime = 'edge';
 
-async function fetchJson(url: string) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'GitCraft-Card-API' } });
-  if (!res.ok) return null;
-  return res.json();
-}
-
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const username = searchParams.get('user') || 'octocat';
+  const username = (searchParams.get('user') || searchParams.get('username') || 'octocat').trim();
   const theme = searchParams.get('theme') || 'default';
-  const colors = getSvgTheme(theme);
+  const mode = normalizeMode(searchParams.get('mode'));
+  const colors = getLightAwareThemeColors(theme, mode);
 
-  // Fetch real GitHub data
-  const [user, repos, events] = await Promise.all([
-    fetchJson(`https://api.github.com/users/${username}`),
-    fetchJson(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`),
-    fetchJson(`https://api.github.com/users/${username}/events/public?per_page=100`),
-  ]);
+  try {
+    const [profile, calendar] = await Promise.all([
+      fetchGitHubProfile(username),
+      fetchContributionCalendar(username),
+    ]);
 
-  const totalStars = (repos || []).reduce((s: number, r: any) => s + (r.stargazers_count || 0), 0);
-  const totalForks = (repos || []).reduce((s: number, r: any) => s + (r.forks_count || 0), 0);
-  const repoCount = user?.public_repos || 0;
-  const followers = user?.followers || 0;
+    const totalStars = profile.totalStars;
+    const totalForks = profile.totalForks;
+    const repoCount = profile.user.public_repos;
+    const followers = profile.user.followers;
+    const totalContribs = calendar.totalContributions;
 
-  // Count commits from events
-  const commits = (events || []).filter((e: any) => e.type === 'PushEvent').length;
-  const prs = (events || []).filter((e: any) => e.type === 'PullRequestEvent').length;
-  const issues = (events || []).filter((e: any) => e.type === 'IssuesEvent').length;
+    const score = totalStars * 3 + totalContribs * 0.5 + followers * 2 + repoCount * 4;
+    const rank =
+      score > 5000 ? 'S+' : score > 2500 ? 'S' : score > 1200 ? 'A+' : score > 600 ? 'A' : score > 250 ? 'B+' : 'B';
+    const pct = Math.min(1, Math.max(0.1, score / 5500));
 
-  // Calculate rank
-  const score = totalStars * 2 + commits * 5 + followers + prs * 10;
-  const rank = score > 5000 ? 'S+' : score > 2000 ? 'S' : score > 1000 ? 'A+' : score > 500 ? 'A' : score > 200 ? 'B+' : 'B';
+    const rows = [
+      { label: 'Total Stars Earned', value: formatNum(totalStars) },
+      { label: 'Total Contributions (1Y)', value: formatNum(totalContribs) },
+      { label: 'Current Streak', value: `${calendar.currentStreak} days` },
+      { label: 'Total Forks', value: formatNum(totalForks) },
+      { label: 'Public Repositories', value: formatNum(repoCount) },
+      { label: 'Followers', value: formatNum(followers) },
+    ];
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="467" height="220" viewBox="0 0 467 220">
+    const circ = 2 * Math.PI * 38;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="495" height="224" viewBox="0 0 495 224" role="img">
   <defs>
     <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="${colors.bg}"/>
       <stop offset="100%" stop-color="${colors.bgSecondary}"/>
     </linearGradient>
   </defs>
+  <style>
+    text { font-family: 'Inter','Segoe UI',system-ui,Ubuntu,sans-serif; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .fade { animation: fadeIn 0.5s ease-out both; }
+  </style>
 
-  <rect width="467" height="220" rx="12" fill="url(#bg-grad)"/>
-  <rect width="467" height="220" rx="12" fill="none" stroke="${colors.border}" stroke-width="1.5"/>
+  <rect x="1" y="1" width="493" height="222" rx="10" fill="url(#bg-grad)" stroke="${colors.border}" stroke-width="2"/>
 
-  <text x="25" y="32" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="14" font-weight="700" fill="${colors.accent}">⚡ ${escapeXml(username)}'s GitHub Stats</text>
+  <text x="24" y="32" font-size="14" font-weight="700" fill="${colors.accent}">${escapeXml(username)}'s GitHub Stats</text>
+  <text x="471" y="32" text-anchor="end" font-size="9" fill="${colors.textMuted}">${mode.toUpperCase()} • LIVE</text>
 
-  <g transform="translate(25, 50)">
-    ${[
-      { label: 'Total Stars Earned', value: totalStars.toLocaleString(), icon: '⭐' },
-      { label: 'Total Commits', value: commits.toLocaleString(), icon: '📊' },
-      { label: 'Total PRs Merged', value: prs.toLocaleString(), icon: '🔀' },
-      { label: 'Issues Opened', value: issues.toLocaleString(), icon: '📋' },
-      { label: 'Total Forks', value: totalForks.toLocaleString(), icon: '🍴' },
-    ].map((s, i) => `
-    <text x="0" y="${i * 24 + 12}" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="12" fill="${colors.textMuted}">${s.icon} ${s.label}</text>
-    <text x="350" y="${i * 24 + 12}" text-anchor="end" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="13" font-weight="700" fill="${colors.text}">${s.value}</text>`).join('')}
+  <g transform="translate(24, 52)" class="fade">
+    ${rows
+      .map(
+        (s, i) => `
+    <text x="0" y="${i * 24 + 14}" font-size="12" fill="${colors.textMuted}">${s.label}</text>
+    <text x="330" y="${i * 24 + 14}" text-anchor="end" font-size="13" font-weight="700" fill="${colors.text}">${s.value}</text>`
+      )
+      .join('')}
   </g>
 
-  <!-- Rank Badge -->
-  <g transform="translate(410, 100)">
-    <circle cx="0" cy="0" r="38" fill="none" stroke="${colors.accent}" stroke-width="3" opacity="0.3"/>
-    <circle cx="0" cy="0" r="38" fill="none" stroke="${colors.accent}" stroke-width="3"
-      stroke-dasharray="${(score / 8000) * 239} 239" transform="rotate(-90)"/>
-    <text x="0" y="8" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="24" font-weight="800" fill="${colors.accent}">${rank}</text>
-    <text x="0" y="50" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="9" fill="${colors.textMuted}">GitRank</text>
+  <g transform="translate(422, 114)">
+    <circle cx="0" cy="0" r="38" fill="none" stroke="${colors.accent}" stroke-width="4" opacity="0.25"/>
+    <circle cx="0" cy="0" r="38" fill="none" stroke="${colors.accent}" stroke-width="4" stroke-linecap="round"
+      stroke-dasharray="${(pct * circ).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90)"/>
+    <text x="0" y="8" text-anchor="middle" font-size="24" font-weight="800" fill="${colors.accent}">${rank}</text>
+    <text x="0" y="52" text-anchor="middle" font-size="9" fill="${colors.textMuted}">GitRank</text>
   </g>
 
-  <text x="233" y="214" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="8" fill="${colors.textMuted}">Generated by GitCraft</text>
+  <text x="247" y="212" text-anchor="middle" font-size="8.5" fill="${colors.textMuted}">Live GitHub data • Generated by GitCraft</text>
 </svg>`;
 
-  return new NextResponse(svg, {
-    headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600, s-maxage=3600' },
-  });
-}
-
-function escapeXml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return new NextResponse(svg, { headers: SVG_CACHE_HEADERS });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to fetch GitHub stats';
+    return new NextResponse(renderErrorSvg(message, theme, mode), { status: 200, headers: SVG_CACHE_HEADERS });
+  }
 }

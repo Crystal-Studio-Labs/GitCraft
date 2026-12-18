@@ -13,7 +13,7 @@ export default function AboutPage() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-16"
         >
-          <h1 className="text-4xl md:text-5xl font-black font-archivo tracking-tight uppercase mb-4">
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
             About <span style={{ color: 'var(--accent)' }}>GitCraft</span>
           </h1>
           <p className="text-lg max-w-2xl mx-auto" style={{ color: 'var(--text-secondary)' }}>
@@ -22,8 +22,8 @@ export default function AboutPage() {
         </motion.div>
 
         {/* Mission */}
-        <div className="p-8 mb-8" style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-brutal)', backgroundColor: 'var(--bg-card)' }}>
-          <h2 className="font-black font-archivo text-xl uppercase tracking-wider mb-4 flex items-center gap-2" style={{ color: 'var(--accent)' }}>
+        <div className="glass-panel rounded-3xl p-8 mb-8">
+          <h2 className="font-bold text-xl tracking-tight mb-4 flex items-center gap-2" style={{ color: 'var(--accent)' }}>
             <Heart size={20} /> Our Mission
           </h2>
           <p className="leading-relaxed mb-4" style={{ color: 'var(--text-secondary)' }}>
@@ -47,11 +47,10 @@ export default function AboutPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1 }}
-              className="p-6"
-              style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-brutal)', backgroundColor: 'var(--bg-card)' }}
+              className="glass-card rounded-2xl p-6"
             >
               <div className="mb-3" style={{ color: value.color }}>{value.icon}</div>
-              <h3 className="font-black font-archivo text-sm uppercase tracking-wider mb-2" style={{ color: 'var(--text-primary)' }}>
+              <h3 className="font-semibold text-sm tracking-tight mb-2" style={{ color: 'var(--text-primary)' }}>
                 {value.title}
               </h3>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>{value.desc}</p>
@@ -60,8 +59,8 @@ export default function AboutPage() {
         </div>
 
         {/* What We Offer */}
-        <div className="p-8 mb-8" style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-brutal)', backgroundColor: 'var(--bg-card)' }}>
-          <h2 className="font-black font-archivo text-xl uppercase tracking-wider mb-6 flex items-center gap-2" style={{ color: 'var(--purple)' }}>
+        <div className="glass-panel rounded-3xl p-8 mb-8">
+          <h2 className="font-bold text-xl tracking-tight mb-6 flex items-center gap-2" style={{ color: 'var(--purple)' }}>
             <Terminal size={20} /> What We Offer
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -85,9 +84,9 @@ export default function AboutPage() {
         </div>
 
         {/* Developer Credits */}
-        <div className="p-8 text-center" style={{ border: 'var(--border-brutal)', boxShadow: 'var(--shadow-brutal)', backgroundColor: 'var(--bg-card)' }}>
+        <div className="glass-panel rounded-3xl p-8 text-center">
           <Globe size={32} className="mx-auto mb-4" style={{ color: 'var(--accent)' }} />
-          <h2 className="font-black font-archivo text-xl uppercase tracking-wider mb-4" style={{ color: 'var(--text-primary)' }}>
+          <h2 className="font-bold text-xl tracking-tight mb-4" style={{ color: 'var(--text-primary)' }}>
             Developed By
           </h2>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">

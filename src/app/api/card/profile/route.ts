@@ -1,136 +1,119 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSvgTheme, LANG_COLORS } from '@/lib/svgThemes';
+import { fetchGitHubProfile, getLanguageColor } from '@/lib/github';
+import {
+  escapeXml,
+  formatNum,
+  getLightAwareThemeColors,
+  normalizeMode,
+  renderErrorSvg,
+  SVG_CACHE_HEADERS,
+  truncate,
+} from '@/lib/svgSectionEngine';
 
 export const runtime = 'edge';
 
-async function fetchJson(url: string) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'GitCraft-Card-API' } });
-  if (!res.ok) return null;
-  return res.json();
-}
-
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const username = searchParams.get('user') || 'octocat';
-  const theme = searchParams.get('theme') || 'default';
-  const colors = getSvgTheme(theme);
-
-  // Fetch GitHub data
-  const [user, repos] = await Promise.all([
-    fetchJson(`https://api.github.com/users/${username}`),
-    fetchJson(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`),
-  ]);
-
-  if (!user) {
-    return new NextResponse(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="${colors.bg}" rx="12"/><text x="200" y="105" text-anchor="middle" fill="${colors.textMuted}" font-family="sans-serif" font-size="14">User not found</text></svg>`, {
-      headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=300' },
-    });
-  }
-
-  const totalStars = (repos || []).reduce((sum: number, r: any) => sum + (r.stargazers_count || 0), 0);
-  const totalForks = (repos || []).reduce((sum: number, r: any) => sum + (r.forks_count || 0), 0);
-  const repoCount = user.public_repos || 0;
-  const followers = user.followers || 0;
-
-  // Language breakdown
-  const langMap: Record<string, number> = {};
-  const topRepos = (repos || []).slice(0, 10);
-  for (const repo of topRepos) {
-    try {
-      const langs = await fetchJson(`https://api.github.com/repos/${username}/${repo.name}/languages`);
-      if (langs) Object.entries(langs).forEach(([l, b]: [string, any]) => { langMap[l] = (langMap[l] || 0) + b; });
-    } catch {}
-  }
-  const totalBytes = Object.values(langMap).reduce((a, b) => a + b, 0) || 1;
-  const topLangs = Object.entries(langMap).sort(([, a], [, b]) => b - a).slice(0, 4);
-
-  const name = user.name || username;
-  const bio = user.bio || '';
-  const avatarUrl = user.avatar_url;
-
-  // Fetch avatar
-  let avatarBase64 = '';
+async function loadAvatarDataUri(avatarUrl: string): Promise<string> {
   try {
-    const avatarRes = await fetch(avatarUrl);
-    const buf = await avatarRes.arrayBuffer();
+    const res = await fetch(avatarUrl);
+    if (!res.ok) return '';
+    const contentType = res.headers.get('content-type') || 'image/png';
+    const buf = await res.arrayBuffer();
     const bytes = new Uint8Array(buf);
     let binary = '';
     for (let i = 0; i < bytes.byteLength; i++) {
       binary += String.fromCharCode(bytes[i]);
     }
-    avatarBase64 = btoa(binary);
-  } catch {}
-
-  const avatarSrc = avatarBase64 ? `data:image/png;base64,${avatarBase64}` : '';
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300" viewBox="0 0 420 300">
-  <defs>
-    <clipPath id="avatar-clip"><circle cx="55" cy="55" r="35"/></clipPath>
-    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="${colors.accent}" stop-opacity="0.15"/>
-      <stop offset="100%" stop-color="${colors.accentSecondary}" stop-opacity="0.05"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Background -->
-  <rect width="420" height="300" rx="12" fill="${colors.bg}"/>
-  <rect width="420" height="300" rx="12" fill="url(#header-grad)"/>
-  <rect width="420" height="300" rx="12" fill="none" stroke="${colors.border}" stroke-width="1.5"/>
-
-  <!-- Header bar -->
-  <rect width="420" height="90" rx="12" fill="${colors.bgSecondary}" opacity="0.5"/>
-  <rect y="78" width="420" height="12" fill="${colors.bgSecondary}" opacity="0.5"/>
-
-  <!-- Avatar -->
-  ${avatarSrc ? `<image href="${avatarSrc}" x="20" y="20" width="70" height="70" clip-path="url(#avatar-clip)"/>` : `<circle cx="55" cy="55" r="35" fill="${colors.accent}" opacity="0.2"/>`}
-  <circle cx="55" cy="55" r="36" fill="none" stroke="${colors.accent}" stroke-width="2.5"/>
-
-  <!-- Name & Username -->
-  <text x="105" y="45" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="18" font-weight="800" fill="${colors.text}">${escapeXml(name)}</text>
-  <text x="105" y="65" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="12" fill="${colors.accent}">@${escapeXml(username)}</text>
-
-  <!-- Bio -->
-  ${bio ? `<text x="105" y="82" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="10" fill="${colors.textMuted}">${escapeXml(bio.substring(0, 50))}${bio.length > 50 ? '...' : ''}</text>` : ''}
-
-  <!-- Stats Row -->
-  <g transform="translate(20, 110)">
-    ${[
-      { label: 'Repos', value: String(repoCount), color: colors.accent },
-      { label: 'Stars', value: String(totalStars), color: '#fbbf24' },
-      { label: 'Forks', value: String(totalForks), color: colors.accentSecondary },
-      { label: 'Followers', value: String(followers), color: '#f87171' },
-    ].map((s, i) => `
-    <g transform="translate(${i * 100}, 0)">
-      <rect width="90" height="50" rx="8" fill="${colors.bgSecondary}" stroke="${colors.border}" stroke-width="1"/>
-      <text x="45" y="22" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="18" font-weight="800" fill="${s.color}">${s.value}</text>
-      <text x="45" y="40" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="9" fill="${colors.textMuted}">${s.label}</text>
-    </g>`).join('')}
-  </g>
-
-  <!-- Languages -->
-  <text x="20" y="195" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="11" font-weight="700" fill="${colors.text}">Top Languages</text>
-  <g transform="translate(20, 205)">
-    ${topLangs.map(([lang, bytes], i) => {
-      const pct = Math.round((bytes / totalBytes) * 100);
-      const barWidth = pct * 2.6;
-      const langColor = LANG_COLORS[lang] || colors.accent;
-      return `
-    <text x="0" y="${i * 22 + 12}" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="10" fill="${colors.text}">${escapeXml(lang)}</text>
-    <text x="380" y="${i * 22 + 12}" text-anchor="end" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="10" fill="${colors.textMuted}">${pct}%</text>
-    <rect x="90" y="${i * 22 + 3}" width="280" height="10" rx="5" fill="${colors.bgSecondary}"/>
-    <rect x="90" y="${i * 22 + 3}" width="${barWidth}" height="10" rx="5" fill="${langColor}"/>`;
-    }).join('')}
-  </g>
-
-  <!-- Footer -->
-  <text x="210" y="292" text-anchor="middle" font-family="'Segoe UI',Ubuntu,sans-serif" font-size="8" fill="${colors.textMuted}">Generated by GitCraft</text>
-</svg>`;
-
-  return new NextResponse(svg, {
-    headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600, s-maxage=3600' },
-  });
+    return `data:${contentType};base64,${btoa(binary)}`;
+  } catch {
+    return '';
+  }
 }
 
-function escapeXml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const username = (searchParams.get('user') || searchParams.get('username') || 'octocat').trim();
+  const theme = searchParams.get('theme') || 'default';
+  const mode = normalizeMode(searchParams.get('mode'));
+  const colors = getLightAwareThemeColors(theme, mode);
+
+  try {
+    const profile = await fetchGitHubProfile(username);
+    const user = profile.user;
+    const topLangs = profile.languages.slice(0, 4);
+    const name = user.name || user.login;
+    const bio = user.bio || '';
+    const avatarSrc = await loadAvatarDataUri(user.avatar_url);
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="440" height="310" viewBox="0 0 440 310" role="img">
+  <defs>
+    <clipPath id="avatar-clip"><circle cx="55" cy="56" r="34"/></clipPath>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="${colors.accent}" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="${colors.accentSecondary}" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <style>text { font-family: 'Inter','Segoe UI',system-ui,Ubuntu,sans-serif; }</style>
+
+  <rect x="1" y="1" width="438" height="308" rx="10" fill="${colors.bg}"/>
+  <rect x="1" y="1" width="438" height="308" rx="10" fill="url(#header-grad)" stroke="${colors.border}" stroke-width="2"/>
+
+  <rect x="2" y="2" width="436" height="96" rx="9" fill="${colors.bgSecondary}" opacity="0.65"/>
+
+  ${
+    avatarSrc
+      ? `<image href="${avatarSrc}" x="21" y="22" width="68" height="68" clip-path="url(#avatar-clip)"/>`
+      : `<circle cx="55" cy="56" r="34" fill="${colors.accent}" opacity="0.22"/><text x="55" y="63" text-anchor="middle" font-size="22" font-weight="800" fill="${colors.accent}">${escapeXml(name.slice(0, 2).toUpperCase())}</text>`
+  }
+  <circle cx="55" cy="56" r="35" fill="none" stroke="${colors.accent}" stroke-width="2.5"/>
+
+  <text x="106" y="46" font-size="18" font-weight="800" fill="${colors.text}">${escapeXml(truncate(name, 24))}</text>
+  <text x="106" y="65" font-size="12" fill="${colors.accent}">@${escapeXml(user.login)}</text>
+  <text x="418" y="26" text-anchor="end" font-size="8.5" fill="${colors.textMuted}">${mode.toUpperCase()}</text>
+  ${bio ? `<text x="106" y="84" font-size="10.5" fill="${colors.textMuted}">${escapeXml(truncate(bio, 46))}</text>` : ''}
+
+  <g transform="translate(20, 114)">
+    ${[
+      { label: 'REPOS', value: formatNum(user.public_repos), color: colors.accent },
+      { label: 'STARS', value: formatNum(profile.totalStars), color: '#f59e0b' },
+      { label: 'FORKS', value: formatNum(profile.totalForks), color: colors.accentSecondary },
+      { label: 'FOLLOWERS', value: formatNum(user.followers), color: '#f43f5e' },
+    ]
+      .map(
+        (s, i) => `
+    <g transform="translate(${i * 102}, 0)">
+      <rect width="94" height="52" rx="7" fill="${colors.bgSecondary}" stroke="${colors.border}" stroke-width="1"/>
+      <text x="47" y="24" text-anchor="middle" font-size="18" font-weight="800" fill="${s.color}">${s.value}</text>
+      <text x="47" y="41" text-anchor="middle" font-size="8.5" fill="${colors.textMuted}">${s.label}</text>
+    </g>`
+      )
+      .join('')}
+  </g>
+
+  <text x="20" y="194" font-size="11" font-weight="700" fill="${colors.text}">Top Languages</text>
+  <g transform="translate(20, 206)">
+    ${
+      topLangs.length > 0
+        ? topLangs
+            .map((lang, i) => {
+              const barWidth = Math.max(4, Math.round((lang.percentage / 100) * 280));
+              const langColor = lang.color || getLanguageColor(lang.name) || colors.accent;
+              return `
+    <text x="0" y="${i * 21 + 11}" font-size="10" fill="${colors.text}">${escapeXml(truncate(lang.name, 14))}</text>
+    <rect x="94" y="${i * 21 + 3}" width="280" height="9" rx="4" fill="${colors.bgSecondary}"/>
+    <rect x="94" y="${i * 21 + 3}" width="${barWidth}" height="9" rx="4" fill="${langColor}"/>
+    <text x="400" y="${i * 21 + 11}" text-anchor="end" font-size="10" fill="${colors.textMuted}">${lang.percentage}%</text>`;
+            })
+            .join('')
+        : `<text x="0" y="16" font-size="10" fill="${colors.textMuted}">No public repository language data yet.</text>`
+    }
+  </g>
+
+  <text x="220" y="298" text-anchor="middle" font-size="8" fill="${colors.textMuted}">Live GitHub profile • Generated by GitCraft</text>
+</svg>`;
+
+    return new NextResponse(svg, { headers: SVG_CACHE_HEADERS });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'User not found';
+    return new NextResponse(renderErrorSvg(message, theme, mode), { status: 200, headers: SVG_CACHE_HEADERS });
+  }
 }

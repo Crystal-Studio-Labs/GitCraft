@@ -8,7 +8,7 @@ import { ThemeProvider } from '@/components/theme/ThemeProvider';
 
 export const metadata: Metadata = {
   title: 'GitCraft — GitHub Profile & README Studio',
-  description: 'Design, customize, and export stunning GitHub profile READMEs, live SVG stats cards, and AI-generated bios.',
+  description: 'Design, customize, and export luminous Apple Liquid Glass GitHub profile READMEs, live SVG stats cards, repo skins, and AI-generated bios.',
 };
 
 export default function RootLayout({
@@ -21,9 +21,15 @@ export default function RootLayout({
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
       </head>
-      <body className="flex flex-col min-h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+      <body
+        className="flex flex-col min-h-screen antialiased"
+        style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}
+      >
         <ThemeProvider>
           <SessionProvider>
             <SiteNavbar />

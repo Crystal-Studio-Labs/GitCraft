@@ -1,28 +1,59 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { Copy, Check, Download, ExternalLink, Eye } from 'lucide-react';
+import React, { useState } from 'react';
+import { Copy, Check, Download, ExternalLink, Eye, Layers, Wand2, SunMoon } from 'lucide-react';
 import { SVG_THEMES } from '@/lib/svgThemes';
+import {
+  DESIGN_SKINS,
+  DESIGN_STYLES,
+  type DesignSkinId,
+  type DesignStyleId,
+  type DisplayMode,
+  type DynamicSectionId,
+} from '@/lib/readmeTemplates';
 
-export type CardType = 'profile' | 'stats' | 'streak' | 'languages' | 'contribution' | 'waka';
+export type CardType =
+  | 'profile'
+  | 'stats'
+  | 'streak'
+  | 'languages'
+  | 'contribution'
+  | 'waka'
+  | `section:${DynamicSectionId}`;
 
 export interface CardDef {
   id: CardType;
   name: string;
   description: string;
+  category: 'classic' | 'dynamic';
   width: number;
   height: number;
   icon: string;
 }
 
 export const CARD_TYPES: CardDef[] = [
-  { id: 'profile', name: 'Profile Card', description: 'Avatar, name, bio, and key stats', width: 495, height: 195, icon: '👤' },
-  { id: 'stats', name: 'Stats Card', description: 'Repos, stars, followers, contributions', width: 495, height: 195, icon: '📊' },
-  { id: 'streak', name: 'Streak Card', description: 'Current & longest streak, total days', width: 495, height: 155, icon: '🔥' },
-  { id: 'languages', name: 'Languages Card', description: 'Top languages by contribution', width: 495, height: 255, icon: '💻' },
-  { id: 'contribution', name: 'Contribution Graph', description: 'GitHub-style heatmap grid', width: 721, height: 160, icon: '🟩' },
-  { id: 'waka', name: 'Coding Activity', description: 'Weekly coding hours by language', width: 495, height: 255, icon: '⏱️' },
+  // Classic /api/card/*
+  { id: 'profile', name: 'Profile Card', description: 'Avatar, name, bio, and key stats', category: 'classic', width: 495, height: 195, icon: '👤' },
+  { id: 'stats', name: 'Stats Card', description: 'Repos, stars, followers, contributions', category: 'classic', width: 495, height: 195, icon: '📊' },
+  { id: 'streak', name: 'Streak Card', description: 'Current & longest streak, total days', category: 'classic', width: 495, height: 155, icon: '🔥' },
+  { id: 'languages', name: 'Languages Card', description: 'Top languages by repo share', category: 'classic', width: 495, height: 255, icon: '💻' },
+  { id: 'contribution', name: 'Contribution Graph', description: '52-week contribution heatmap', category: 'classic', width: 721, height: 160, icon: '🟩' },
+  { id: 'waka', name: 'Coding Activity', description: 'Weekly hours & language breakdown', category: 'classic', width: 495, height: 255, icon: '⏱️' },
+  // Dynamic /api/section/*
+  { id: 'section:hero', name: 'Animated Hero', description: 'Full-width profile hero with motion', category: 'dynamic', width: 880, height: 230, icon: '🚀' },
+  { id: 'section:skin-hero', name: 'Skinned Hero Banner', description: 'Themed banner using selected skin', category: 'dynamic', width: 880, height: 240, icon: '🎨' },
+  { id: 'section:stats', name: 'Skinned Stats Panel', description: 'Live metrics with skin geometry', category: 'dynamic', width: 880, height: 190, icon: '📈' },
+  { id: 'section:stack', name: 'Tech Stack Matrix', description: 'Languages & stack overview card', category: 'dynamic', width: 880, height: 165, icon: '🛠️' },
+  { id: 'section:projects', name: 'Projects Showcase', description: 'Top starred repositories grid', category: 'dynamic', width: 880, height: 230, icon: '📂' },
+  { id: 'section:highlights', name: 'Impact Highlights', description: 'Key developer milestones banner', category: 'dynamic', width: 880, height: 170, icon: '⚡' },
+  { id: 'section:heatmap', name: 'Animated Heatmap', description: 'Contribution grid with snake/pulse', category: 'dynamic', width: 880, height: 190, icon: '🐍' },
+  { id: 'section:social', name: 'Social Channels', description: 'Clean profile link strip', category: 'dynamic', width: 880, height: 120, icon: '🌐' },
+  { id: 'section:portrait', name: 'Portrait Card', description: 'Focused avatar & identity card', category: 'dynamic', width: 880, height: 240, icon: '🖼️' },
+  { id: 'section:about', name: 'About Bio Card', description: 'Structured profile summary block', category: 'dynamic', width: 880, height: 175, icon: '📝' },
+  { id: 'section:wordmark', name: 'Wordmark Header', description: 'Bold typographic name banner', category: 'dynamic', width: 880, height: 155, icon: '🔤' },
+  { id: 'section:system-scan', name: 'System Scan', description: 'Diagnostic telemetry readout', category: 'dynamic', width: 880, height: 210, icon: '📡' },
+  { id: 'section:trophy', name: 'Trophy Case', description: 'GitHub milestone achievements', category: 'dynamic', width: 880, height: 195, icon: '🏆' },
+  { id: 'section:quote', name: 'Dev Quote Card', description: 'Styled typographic quote card', category: 'dynamic', width: 880, height: 145, icon: '💬' },
 ];
 
 const THEME_NAMES = Object.keys(SVG_THEMES);
@@ -35,7 +66,7 @@ interface SvgCardGridProps {
   onSelectTheme: (theme: string) => void;
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -47,15 +78,15 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       onClick={handleCopy}
-      className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-mono font-semibold uppercase tracking-wider transition-all"
+      className="glass-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono font-medium transition-all flex-shrink-0"
       style={{
         color: copied ? 'var(--success)' : 'var(--text-muted)',
-        border: '1px solid var(--border-light)',
-        backgroundColor: 'var(--bg-card)',
+        backgroundColor: copied ? 'var(--success-light)' : undefined,
+        cursor: 'pointer',
       }}
     >
-      {copied ? <Check size={10} /> : <Copy size={10} />}
-      {copied ? 'Copied!' : 'Copy'}
+      {copied ? <Check size={11} /> : <Copy size={11} />}
+      {copied ? 'Copied' : label}
     </button>
   );
 }
@@ -67,15 +98,52 @@ export function SvgCardGrid({
   onSelectCard,
   onSelectTheme,
 }: SvgCardGridProps) {
-  const [showCode, setShowCode] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const cardDef = CARD_TYPES.find((c) => c.id === selectedCard)!;
+  const [embedFormat, setEmbedFormat] = useState<'markdown' | 'html' | 'picture'>('markdown');
+  const [selectedSkin, setSelectedSkin] = useState<DesignSkinId>('liquid-glass');
+  const [selectedStyle, setSelectedStyle] = useState<DesignStyleId>('aura');
+  const [mode, setMode] = useState<DisplayMode>('dark');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'classic' | 'dynamic'>('all');
 
+  const cardDef = CARD_TYPES.find((c) => c.id === selectedCard) || CARD_TYPES[0];
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-  const svgUrl = `${baseUrl}/api/card/${selectedCard}?user=${username || 'octocat'}&theme=${selectedTheme}`;
+  const user = username || 'octocat';
 
-  const embedMarkdown = `![${cardDef.name}](${svgUrl})`;
-  const embedHtml = `<img src="${svgUrl}" alt="${cardDef.name}" />`;
+  const buildUrl = (m: 'dark' | 'light') => {
+    if (cardDef.id.startsWith('section:')) {
+      const sec = cardDef.id.replace('section:', '');
+      const params = new URLSearchParams({
+        username: user,
+        theme: selectedTheme,
+        skin: selectedSkin,
+        style: selectedStyle,
+        mode: m,
+      });
+      return `${baseUrl}/api/section/${sec}?${params.toString()}`;
+    }
+    return `${baseUrl}/api/card/${cardDef.id}?user=${encodeURIComponent(user)}&theme=${encodeURIComponent(selectedTheme)}&mode=${m}`;
+  };
+
+  const previewMode: 'dark' | 'light' = mode === 'light' ? 'light' : 'dark';
+  const svgUrl = buildUrl(previewMode);
+  const darkUrl = buildUrl('dark');
+  const lightUrl = buildUrl('light');
+
+  const embedCode =
+    embedFormat === 'picture' || mode === 'dual'
+      ? [
+          `<picture>`,
+          `  <source media="(prefers-color-scheme: dark)" srcset="${darkUrl}" />`,
+          `  <source media="(prefers-color-scheme: light)" srcset="${lightUrl}" />`,
+          `  <img src="${darkUrl}" alt="${cardDef.name}" />`,
+          `</picture>`,
+        ].join('\n')
+      : embedFormat === 'html'
+        ? `<img src="${svgUrl}" alt="${cardDef.name}" />`
+        : `![${cardDef.name}](${svgUrl})`;
+
+  const visibleCards = CARD_TYPES.filter((c) =>
+    categoryFilter === 'all' ? true : c.category === categoryFilter
+  );
 
   const handleDownload = async () => {
     try {
@@ -84,7 +152,7 @@ export function SvgCardGrid({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `gitcraft-${selectedCard}-${selectedTheme}.svg`;
+      a.download = `gitcraft-${cardDef.id.replace(':', '-')}-${selectedSkin}-${selectedTheme}.svg`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -95,70 +163,232 @@ export function SvgCardGrid({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Card Type Selector */}
-      <div className="lg:col-span-1 space-y-2">
-        <h3
-          className="text-xs font-black font-archivo uppercase tracking-wider mb-3 px-1"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          Card Type
-        </h3>
-        {CARD_TYPES.map((card) => (
-          <button
-            key={card.id}
-            onClick={() => onSelectCard(card.id)}
-            className="w-full text-left p-3 transition-all flex items-start gap-3"
-            style={{
-              border: selectedCard === card.id ? '2px solid var(--accent)' : '1px solid var(--border-light)',
-              boxShadow: selectedCard === card.id ? 'var(--shadow-md)' : 'none',
-              backgroundColor: selectedCard === card.id ? 'var(--accent-light)' : 'var(--bg-card)',
-            }}
-          >
-            <span className="text-lg mt-0.5">{card.icon}</span>
-            <div>
-              <p
-                className="text-sm font-bold font-archivo uppercase tracking-wider"
-                style={{ color: 'var(--text-primary)' }}
+      <div className="lg:col-span-4 space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-xs font-medium tracking-wide" style={{ color: 'var(--text-muted)' }}>
+            Designs ({visibleCards.length})
+          </h3>
+          <div className="flex gap-1">
+            {(['all', 'classic', 'dynamic'] as const).map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setCategoryFilter(cat)}
+                className="px-2.5 py-0.5 rounded-full text-[10px] font-mono capitalize transition-all"
+                style={{
+                  color: categoryFilter === cat ? 'var(--text-inverse)' : 'var(--text-muted)',
+                  backgroundColor: categoryFilter === cat ? 'var(--accent)' : 'transparent',
+                  border: '1px solid var(--border-light)',
+                  cursor: 'pointer',
+                }}
               >
-                {card.name}
-              </p>
-              <p className="text-[11px] font-mono mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                {card.description}
-              </p>
-            </div>
-          </button>
-        ))}
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2 max-h-[680px] overflow-y-auto pr-1">
+          {visibleCards.map((card) => {
+            const active = selectedCard === card.id;
+            return (
+              <button
+                key={card.id}
+                onClick={() => onSelectCard(card.id)}
+                className="glass-panel rounded-2xl w-full text-left p-3 transition-all flex items-start gap-3"
+                style={{
+                  border: active ? '1px solid var(--accent)' : '1px solid var(--border-light)',
+                  backgroundColor: active ? 'var(--accent-light)' : undefined,
+                  cursor: 'pointer',
+                }}
+              >
+                <span className="text-lg mt-0.5">{card.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className="text-xs font-semibold tracking-tight truncate"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {card.name}
+                    </p>
+                    <span
+                      className="text-[9px] font-mono px-1.5 py-0.5 rounded-full"
+                      style={{
+                        color: 'var(--accent)',
+                        backgroundColor: 'var(--bg-secondary)',
+                      }}
+                    >
+                      {card.category}
+                    </span>
+                  </div>
+                  <p className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                    {card.description}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Preview + Theme + Code */}
-      <div className="lg:col-span-2 space-y-4">
-        {/* Theme Selector */}
-        <div>
-          <h3
-            className="text-xs font-black font-archivo uppercase tracking-wider mb-3 px-1"
-            style={{ color: 'var(--text-muted)' }}
+      {/* Preview + Skins + Styles + Themes + Code */}
+      <div className="lg:col-span-8 space-y-5">
+        {/* Live SVG Preview */}
+        <div className="glass-card rounded-3xl overflow-hidden">
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+            style={{ borderBottom: '1px solid var(--border-light)' }}
           >
-            Theme
+            <div className="flex items-center gap-2">
+              <Eye size={13} style={{ color: 'var(--accent)' }} />
+              <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                Live Preview · {cardDef.name}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {/* Mode Switch */}
+              <div className="flex items-center gap-0.5 p-0.5 rounded-full" style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-light)' }}>
+                <SunMoon size={11} className="ml-1.5 mr-0.5" style={{ color: 'var(--accent)' }} />
+                {(['dark', 'light', 'dual'] as DisplayMode[]).map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMode(m)}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-mono capitalize"
+                    style={{
+                      color: mode === m ? 'var(--text-inverse)' : 'var(--text-muted)',
+                      backgroundColor: mode === m ? 'var(--accent)' : 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={handleDownload}
+                className="glass-pill flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-medium transition-all"
+                style={{ color: 'var(--accent)', cursor: 'pointer' }}
+              >
+                <Download size={11} />
+                SVG
+              </button>
+              <button
+                onClick={() => window.open(svgUrl, '_blank')}
+                className="glass-pill flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-medium transition-all"
+                style={{ color: 'var(--accent)', cursor: 'pointer' }}
+              >
+                <ExternalLink size={11} />
+                Open
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="p-6 flex items-center justify-center min-h-[280px] transition-colors"
+            style={{ backgroundColor: previewMode === 'light' ? '#f1f5f9' : 'rgba(13, 17, 23, 0.92)' }}
+          >
+            <img
+              key={svgUrl}
+              src={svgUrl}
+              alt={cardDef.name}
+              className="block max-w-full rounded-2xl"
+              style={{ maxHeight: 360 }}
+            />
+          </div>
+        </div>
+
+        {/* Skins Picker (12) */}
+        <div className="glass-panel rounded-2xl p-4 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Layers size={13} style={{ color: 'var(--accent)' }} />
+            <h3 className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              Design Skin ({DESIGN_SKINS.length})
+              {cardDef.category === 'classic' && (
+                <span className="ml-2 opacity-60 font-mono text-[10px]">
+                  (select any dynamic card to apply skin geometry)
+                </span>
+              )}
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {DESIGN_SKINS.map((s) => {
+              const active = selectedSkin === s.id;
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => setSelectedSkin(s.id)}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-all"
+                  style={{
+                    color: active ? 'var(--text-inverse)' : 'var(--text-muted)',
+                    backgroundColor: active ? 'var(--accent)' : 'var(--bg-secondary)',
+                    border: '1px solid var(--border-light)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>{s.icon}</span>
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Animation Style Picker (10) */}
+        <div className="glass-panel rounded-2xl p-4 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Wand2 size={13} style={{ color: 'var(--accent)' }} />
+            <h3 className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              Animation Style ({DESIGN_STYLES.length})
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {DESIGN_STYLES.map((st) => {
+              const active = selectedStyle === st.id;
+              return (
+                <button
+                  key={st.id}
+                  onClick={() => setSelectedStyle(st.id)}
+                  className="px-3 py-1 rounded-full text-[11px] font-mono font-medium transition-all"
+                  style={{
+                    color: active ? 'var(--accent)' : 'var(--text-muted)',
+                    backgroundColor: active ? 'var(--accent-light)' : 'transparent',
+                    border: active ? '1px solid var(--accent)' : '1px solid var(--border-light)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Theme Picker (24+) */}
+        <div className="glass-panel rounded-2xl p-4 space-y-2.5">
+          <h3 className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+            Color Theme ({THEME_NAMES.length})
           </h3>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {THEME_NAMES.map((themeName) => {
               const t = SVG_THEMES[themeName];
+              const active = selectedTheme === themeName;
               return (
                 <button
                   key={themeName}
                   onClick={() => onSelectTheme(themeName)}
-                  className="flex items-center gap-2 px-3 py-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider transition-all"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-medium transition-all"
                   style={{
-                    color: selectedTheme === themeName ? t.text : 'var(--text-muted)',
-                    border: selectedTheme === themeName ? `2px solid ${t.accent}` : '1px solid var(--border-light)',
-                    boxShadow: selectedTheme === themeName ? `0 0 12px ${t.accent}30` : 'none',
-                    backgroundColor: selectedTheme === themeName ? t.bg : 'var(--bg-card)',
+                    color: active ? t.text : 'var(--text-muted)',
+                    border: active ? `1px solid ${t.accent}` : '1px solid var(--border-light)',
+                    backgroundColor: active ? t.bg : 'var(--bg-secondary)',
+                    cursor: 'pointer',
                   }}
                 >
                   <span
-                    className="w-3 h-3 flex-shrink-0"
-                    style={{ backgroundColor: t.accent, border: `1px solid ${t.border}` }}
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: t.accent }}
                   />
                   {themeName}
                 </button>
@@ -167,118 +397,38 @@ export function SvgCardGrid({
           </div>
         </div>
 
-        {/* Live SVG Preview */}
-        <div
-          className="relative overflow-hidden"
-          style={{
-            border: 'var(--border-brutal)',
-            boxShadow: 'var(--shadow-brutal)',
-            backgroundColor: '#161b22',
-          }}
-        >
-          {/* Preview Header */}
-          <div
-            className="flex items-center justify-between px-4 py-2"
-            style={{ borderBottom: '2px solid var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}
-          >
-            <div className="flex items-center gap-2">
-              <Eye size={12} style={{ color: 'var(--accent)' }} />
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                Live Preview
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleDownload}
-                className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono font-semibold uppercase transition-all"
-                style={{ color: 'var(--accent)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-card)' }}
-              >
-                <Download size={10} />
-                SVG
-              </button>
-              <button
-                onClick={() => window.open(svgUrl, '_blank')}
-                className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono font-semibold uppercase transition-all"
-                style={{ color: 'var(--accent)', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-card)' }}
-              >
-                <ExternalLink size={10} />
-                Open
-              </button>
-            </div>
-          </div>
-
-          {/* SVG Display */}
-          <div className="p-6 flex items-center justify-center min-h-[300px]">
-            <div
-              style={{
-                transform: cardDef.width > 600 ? 'scale(0.85)' : 'scale(1)',
-                transformOrigin: 'center center',
-              }}
-            >
-              <img
-                key={`${selectedCard}-${selectedTheme}-${username}`}
-                src={svgUrl}
-                alt={cardDef.name}
-                className="block"
-                style={{
-                  width: cardDef.width,
-                  height: cardDef.height,
-                  imageRendering: 'crisp-edges',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-
         {/* Embed Code */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h3
-              className="text-xs font-black font-archivo uppercase tracking-wider px-1"
-              style={{ color: 'var(--text-muted)' }}
-            >
+            <h3 className="text-xs font-medium px-1" style={{ color: 'var(--text-muted)' }}>
               Embed Code
             </h3>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowCode(false)}
-                className="px-2 py-1 text-[10px] font-mono font-semibold uppercase transition-all"
-                style={{
-                  color: !showCode ? 'var(--accent)' : 'var(--text-muted)',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: !showCode ? 'var(--accent-light)' : 'var(--bg-card)',
-                }}
-              >
-                Markdown
-              </button>
-              <button
-                onClick={() => setShowCode(true)}
-                className="px-2 py-1 text-[10px] font-mono font-semibold uppercase transition-all"
-                style={{
-                  color: showCode ? 'var(--accent)' : 'var(--text-muted)',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: showCode ? 'var(--accent-light)' : 'var(--bg-card)',
-                }}
-              >
-                HTML
-              </button>
+            <div className="flex gap-1.5">
+              {(['markdown', 'html', 'picture'] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  onClick={() => setEmbedFormat(fmt)}
+                  className="px-3 py-1 rounded-full text-[11px] font-mono font-medium capitalize transition-all"
+                  style={{
+                    color: embedFormat === fmt ? 'var(--accent)' : 'var(--text-muted)',
+                    border: '1px solid var(--border-light)',
+                    backgroundColor: embedFormat === fmt ? 'var(--accent-light)' : 'transparent',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {fmt === 'picture' ? '<picture>' : fmt}
+                </button>
+              ))}
             </div>
           </div>
-          <div
-            className="flex items-center justify-between p-3"
-            style={{
-              border: 'var(--border-brutal)',
-              boxShadow: 'var(--shadow-sm)',
-              backgroundColor: 'var(--bg-card)',
-            }}
-          >
-            <code
-              className="text-[11px] font-mono flex-1 truncate mr-3 select-all"
+          <div className="glass-panel rounded-2xl flex items-start justify-between p-3.5 gap-3">
+            <pre
+              className="text-[11px] font-mono flex-1 overflow-x-auto select-all whitespace-pre-wrap"
               style={{ color: 'var(--accent)' }}
             >
-              {showCode ? embedHtml : embedMarkdown}
-            </code>
-            <CopyButton text={showCode ? embedHtml : embedMarkdown} />
+              {embedCode}
+            </pre>
+            <CopyButton text={embedCode} />
           </div>
         </div>
       </div>

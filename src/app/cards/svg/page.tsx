@@ -8,73 +8,61 @@ import { SvgCardGrid, CARD_TYPES, type CardType } from '@/components/cards/SvgCa
 
 export default function SvgCardsPage() {
   const [username, setUsername] = useState('');
-  const [selectedCard, setSelectedCard] = useState<CardType>('profile');
+  const [selectedCard, setSelectedCard] = useState<CardType>('section:skin-hero');
   const [selectedTheme, setSelectedTheme] = useState('default');
   const [hasSearched, setHasSearched] = useState(false);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (username.trim()) {
-      setHasSearched(true);
-    }
+    setHasSearched(true);
   };
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+    <div className="min-h-screen" style={{ color: 'var(--text-primary)' }}>
       {/* Header */}
-      <div className="max-w-6xl mx-auto px-4 md:px-8 pt-8 pb-4">
+      <div className="max-w-7xl mx-auto px-4 md:px-8 pt-8 pb-4">
         <Link
           href="/cards"
-          className="inline-flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider mb-6 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-mono font-medium mb-6 transition-colors"
           style={{ color: 'var(--text-muted)' }}
         >
-          <ArrowLeft size={12} />
+          <ArrowLeft size={13} />
           Back to Card Studio
         </Link>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
           <div
-            className="inline-flex items-center gap-2 px-3 py-1 mb-4 text-xs font-semibold uppercase tracking-wider"
-            style={{
-              color: 'var(--accent)',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-card)',
-            }}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 mb-4 text-xs font-medium glass-pill rounded-full"
+            style={{ color: 'var(--accent)' }}
           >
             <Code2 size={12} />
-            SVG Card Generator
+            {CARD_TYPES.length} Cards &amp; Sections · 12 Skins · 10 Styles
           </div>
-          <h1
-            className="text-3xl md:text-5xl font-black font-archivo tracking-tight uppercase mb-3"
-          >
-            Generate <span style={{ color: 'var(--accent)' }}>Embeddable</span> Cards
+          <h1 className="text-3xl md:text-5xl font-bold tracking-tight mb-3">
+            SVG Card &amp; <span style={{ color: 'var(--accent)' }}>Design Studio</span>
           </h1>
           <p className="text-base md:text-lg max-w-2xl" style={{ color: 'var(--text-secondary)' }}>
-            Create beautiful SVG cards for your GitHub README. Pick a card type, choose a theme,
-            and grab the embed code — it works anywhere markdown is supported.
+            Preview classic stats cards and dynamic animated sections across 12 distinct skins,
+            10 motion styles, and 24+ themes — with 1-click Markdown, HTML, and{' '}
+            <code className="font-mono text-sm">&lt;picture&gt;</code> dual-mode embeds.
           </p>
         </motion.div>
       </div>
 
       {/* Username Input */}
-      <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-5">
         <motion.form
           onSubmit={handleSearch}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
+          transition={{ delay: 0.12 }}
           className="flex flex-col sm:flex-row gap-3 max-w-xl"
         >
-          <div
-            className="flex items-center gap-2 flex-1 px-4 py-3"
-            style={{
-              border: 'var(--border-brutal)',
-              boxShadow: 'var(--shadow-sm)',
-              backgroundColor: 'var(--bg-card)',
-            }}
-          >
+          <div className="glass-card rounded-full flex items-center gap-2 flex-1 px-5 py-3">
             <Github size={16} style={{ color: 'var(--text-muted)' }} />
-            <span className="text-sm font-mono" style={{ color: 'var(--text-muted)' }}>github.com/</span>
+            <span className="text-sm font-mono" style={{ color: 'var(--text-muted)' }}>
+              github.com/
+            </span>
             <input
               type="text"
               value={username}
@@ -87,21 +75,20 @@ export default function SvgCardsPage() {
               style={{ color: 'var(--text-primary)' }}
             />
           </div>
-          <button type="submit" className="btn-primary px-6 py-3 text-sm">
+          <button type="submit" className="btn-primary rounded-full px-6 py-3 text-sm">
             <Sparkles size={14} />
-            Generate
+            Explore Studio
           </button>
         </motion.form>
       </div>
 
       {/* Card Grid */}
-      <div className="max-w-6xl mx-auto px-4 md:px-8 pb-20">
+      <div className="max-w-7xl mx-auto px-4 md:px-8 pb-24">
         {hasSearched || username ? (
           <motion.div
-            key={`${username}-${selectedCard}-${selectedTheme}`}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.25 }}
           >
             <SvgCardGrid
               username={username || 'octocat'}
@@ -115,45 +102,50 @@ export default function SvgCardsPage() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.4 }}
-            className="text-center py-20"
+            transition={{ delay: 0.2 }}
+            className="py-8"
           >
-            {/* Card type overview grid */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-3xl mx-auto mb-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
               {CARD_TYPES.map((card, i) => (
                 <motion.div
                   key={card.id}
-                  initial={{ opacity: 0, y: 15 }}
+                  initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 + i * 0.08 }}
-                  className="p-5 text-left cursor-pointer transition-all hover:scale-[1.02]"
-                  style={{
-                    border: 'var(--border-brutal)',
-                    boxShadow: 'var(--shadow-brutal)',
-                    backgroundColor: 'var(--bg-card)',
-                  }}
+                  transition={{ delay: Math.min(i * 0.03, 0.35) }}
+                  className="glass-card rounded-2xl p-5 text-left cursor-pointer transition-transform hover:scale-[1.02]"
                   onClick={() => {
                     setSelectedCard(card.id);
                     setUsername('octocat');
                     setHasSearched(true);
                   }}
                 >
-                  <span className="text-2xl">{card.icon}</span>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-2xl">{card.icon}</span>
+                    <span
+                      className="text-[10px] font-mono px-2 py-0.5 rounded-full"
+                      style={{
+                        color: 'var(--accent)',
+                        backgroundColor: 'var(--accent-light)',
+                      }}
+                    >
+                      {card.category}
+                    </span>
+                  </div>
                   <h3
-                    className="text-sm font-black font-archivo uppercase tracking-wider mt-3"
+                    className="text-sm font-semibold tracking-tight mt-2"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {card.name}
                   </h3>
-                  <p className="text-[11px] font-mono mt-1" style={{ color: 'var(--text-muted)' }}>
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                     {card.description}
                   </p>
                   <div
-                    className="mt-3 text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-1 inline-block"
+                    className="mt-3 text-[10px] font-mono font-medium px-2.5 py-0.5 inline-block rounded-full"
                     style={{
-                      color: 'var(--accent)',
+                      color: 'var(--text-muted)',
                       border: '1px solid var(--border-light)',
-                      backgroundColor: 'var(--accent-light)',
+                      backgroundColor: 'var(--bg-secondary)',
                     }}
                   >
                     {card.width} × {card.height}
@@ -161,10 +153,6 @@ export default function SvgCardsPage() {
                 </motion.div>
               ))}
             </div>
-
-            <p className="text-sm font-mono" style={{ color: 'var(--text-muted)' }}>
-              ↑ Enter a GitHub username above to preview all cards
-            </p>
           </motion.div>
         )}
       </div>
