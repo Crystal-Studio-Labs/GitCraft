@@ -38,7 +38,7 @@
 | **`node_modules/`** | **Installed** | All `package.json` dependencies installed (`next@14.2.5`, `react@18.3.1`, `framer-motion@13.1.0`, `lucide-react@0.344.0`, `next-auth@5.0.0-beta.32`, `react-markdown@9.0.1`, `remark-gfm@4.0.0`, `@google/generative-ai@0.24.0`, `tailwindcss@3.4.1`, `typescript@5.3.3`) |
 | **`.env.local`** | **Present** | Local env file exists; `GITHUB_TOKEN` & OAuth are optional |
 | **`components.json`** | **Present** | Configured for `@react-bits` & `@elements` registries |
-| **UI Animation Assets (`src/components/ui/`)** | **Installed** | `Aurora.tsx`, `BlurText.tsx`, `Dock.tsx`, `GlassSurface.tsx`, `Magnet.tsx`, `ShinyText.tsx`, `SpotlightCard.tsx`, `text-shimmer.tsx`, `TypingEffect.tsx` (already adapted to `framer-motion` — do **not** install `motion` package) |
+| **UI Animation Assets (`src/components/ui/`)** | **Installed** | `Plasma.tsx`, `BlurText.tsx`, `Dock.tsx`, `GlassSurface.tsx`, `Magnet.tsx`, `ShinyText.tsx`, `SpotlightCard.tsx`, `text-shimmer.tsx`, `TypingEffect.tsx` (already adapted to `framer-motion` — do **not** install `motion` package) |
 | **`.eslintrc.json`** | **Not Installed** | Missing; `npm run lint` will prompt interactively until created |
 | **Test Runner (`vitest` / `playwright`)** | **Not Installed** | No test runner in `package.json` yet; verify with `npx tsc --noEmit` and `npm run build` |
 | **Standalone Extension (`extension/`)** | **Not Built** | `/extension` is currently a UI info page; no Manifest V3 extension source folder exists yet |

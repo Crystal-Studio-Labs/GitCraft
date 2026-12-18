@@ -4,7 +4,8 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Terminal, ArrowRight, Palette, Cpu, LayoutGrid, Flame, Layers } from 'lucide-react';
 import Link from 'next/link';
-import Aurora from '@/components/ui/Aurora';
+import Plasma from '@/components/ui/Plasma';
+import GlassSurface from '@/components/ui/GlassSurface';
 import BlurText from '@/components/ui/BlurText';
 import ShinyText from '@/components/ui/ShinyText';
 import Magnet from '@/components/ui/Magnet';
@@ -17,21 +18,25 @@ export const Hero: React.FC = () => {
 
   return (
     <div className="relative py-20 md:py-28 px-4 md:px-8 max-w-6xl mx-auto text-center overflow-hidden">
-      {/* Liquid Aurora backdrop */}
+      {/* Liquid Plasma centerpiece */}
       <div
-        className="absolute inset-x-0 -top-8 h-[460px] pointer-events-none rounded-[32px] overflow-hidden opacity-85"
+        className="absolute inset-x-0 -top-6 h-[480px] pointer-events-none rounded-[36px] overflow-hidden opacity-90"
         aria-hidden="true"
       >
-        <Aurora
-          colorStops={
-            isLight
-              ? ['#3b82f6', '#8b5cf6', '#06b6d4']
-              : ['#38bdf8', '#818cf8', '#a78bfa']
-          }
-          amplitude={1.0}
-          blend={0.6}
-          speed={0.4}
-          opacity={isLight ? 0.35 : 0.55}
+        <Plasma
+          color={isLight ? '#007aff' : '#38bdf8'}
+          speed={0.65}
+          direction="forward"
+          scale={1.1}
+          twist={1.1}
+          wave={1.0}
+          softness={1.15}
+          shine={0.75}
+          brightness={isLight ? 0.9 : 0.85}
+          grain={0.03}
+          quality={0.75}
+          mouseInteractive
+          opacity={isLight ? 0.36 : 0.65}
           lightMode={isLight}
         />
       </div>
@@ -79,22 +84,30 @@ export const Hero: React.FC = () => {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.25 }}
-          className="mt-4 inline-block px-6 py-2 rounded-3xl"
-          style={{
-            background: 'var(--glass-bg-elevated)',
-            backdropFilter: 'blur(26px) saturate(190%)',
-            WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-            border: '1px solid var(--glass-border-strong)',
-            boxShadow: 'inset 0 1px 0 var(--glass-highlight-strong), 0 24px 56px -14px rgba(var(--accent-rgb), 0.28)',
-          }}
+          className="mt-4 inline-flex justify-center"
         >
-          <ShinyText
-            text="A Masterpiece"
-            color={isLight ? '#1d4ed8' : '#7dd3fc'}
-            shineColor={isLight ? '#7c3aed' : '#ffffff'}
-            speed={2.8}
-            className="text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-tight leading-none"
-          />
+          <GlassSurface
+            width="auto"
+            height="auto"
+            borderRadius={28}
+            borderWidth={0.07}
+            brightness={isLight ? 68 : 44}
+            opacity={isLight ? 0.85 : 0.88}
+            blur={14}
+            displace={0.45}
+            backgroundOpacity={isLight ? 0.35 : 0.14}
+            saturation={1.6}
+            distortionScale={-140}
+            className="px-7 py-2.5"
+          >
+            <ShinyText
+              text="A Masterpiece"
+              color={isLight ? '#0062cc' : '#7dd3fc'}
+              shineColor={isLight ? '#7c3aed' : '#ffffff'}
+              speed={2.8}
+              className="text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-tight leading-none"
+            />
+          </GlassSurface>
         </motion.div>
       </div>
 

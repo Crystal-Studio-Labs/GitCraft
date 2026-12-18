@@ -3,6 +3,7 @@ import '@/styles/globals.css';
 import type { Metadata } from 'next';
 import { SiteNavbar } from '@/components/layout/SiteNavbar';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+import { PlasmaAmbientBackdrop } from '@/components/layout/PlasmaAmbientBackdrop';
 import { SessionProvider } from '@/components/auth/SessionProvider';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 
@@ -32,9 +33,12 @@ export default function RootLayout({
       >
         <ThemeProvider>
           <SessionProvider>
-            <SiteNavbar />
-            <main className="flex-1">{children}</main>
-            <SiteFooter />
+            <PlasmaAmbientBackdrop />
+            <div className="relative z-10 flex flex-col min-h-screen">
+              <SiteNavbar />
+              <main className="flex-1">{children}</main>
+              <SiteFooter />
+            </div>
           </SessionProvider>
         </ThemeProvider>
       </body>
