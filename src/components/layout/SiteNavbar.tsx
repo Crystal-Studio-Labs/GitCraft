@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from '@/components/theme/ThemeProvider';
-import Dock, { type DockItemData } from '@/components/ui/Dock';
 import {
   Menu,
   X,
@@ -25,30 +25,37 @@ import {
   Flame,
   Activity,
   FolderGit2,
+  Command,
+  ChevronDown,
+  Eraser,
+  Calendar,
 } from 'lucide-react';
 
-const NAV_LINKS = [
-  { href: '/', label: 'Home', icon: <Terminal size={13} /> },
-  { href: '/cards', label: 'Cards', icon: <LayoutGrid size={13} /> },
-  { href: '/themes', label: 'Themes', icon: <Palette size={13} /> },
-  { href: '/skins/repo', label: 'Repo Skins', icon: <FolderGit2 size={13} /> },
-  { href: '/skins/widgets', label: 'Widgets', icon: <Layers size={13} /> },
-  { href: '/visualize', label: 'Visualize', icon: <Activity size={13} /> },
-  { href: '/roast', label: 'Roast', icon: <Flame size={13} /> },
-  { href: '/ai', label: 'AI Lab', icon: <Sparkles size={13} /> },
-  { href: '/wrapped', label: 'Wrapped', icon: <Wand2 size={13} /> },
-  { href: '/avatar', label: 'Avatar', icon: <User size={13} /> },
-  { href: '/templates', label: 'Templates', icon: <FileText size={13} /> },
+const PRIMARY_TABS = [
+  { href: '/', label: 'Home' },
+  { href: '/cards', label: 'Studio' },
+  { href: '/skins/repo', label: 'Skins' },
+  { href: '/cards/svg', label: 'SVG Cards' },
+  { href: '/themes', label: 'Themes' },
 ];
 
-const DESKTOP_PRIMARY_LINKS = [
-  { href: '/cards', label: 'Cards', icon: <LayoutGrid size={13} /> },
-  { href: '/themes', label: 'Themes', icon: <Palette size={13} /> },
-  { href: '/skins/repo', label: 'Repo Skins', icon: <FolderGit2 size={13} /> },
-  { href: '/skins/widgets', label: 'Widgets', icon: <Layers size={13} /> },
-  { href: '/roast', label: 'Roast', icon: <Flame size={13} /> },
-  { href: '/visualize', label: 'Visualizer', icon: <Activity size={13} /> },
-  { href: '/ai', label: 'AI Lab', icon: <Sparkles size={13} /> },
+const ALL_TOOLS = [
+  { href: '/', label: 'Home', desc: 'Landing & overview', icon: <Terminal size={15} /> },
+  { href: '/cards', label: 'README Studio', desc: 'Split-pane builder & live preview', icon: <LayoutGrid size={15} /> },
+  { href: '/cards/svg', label: '20-Design SVG Studio', desc: '12 skins, 10 styles, 38 themes', icon: <Sparkles size={15} /> },
+  { href: '/skins/repo', label: 'Repo Skins', desc: 'Repository README skin generator', icon: <FolderGit2 size={15} /> },
+  { href: '/skins/widgets', label: 'Profile Widgets', desc: '1–4 column bento profile widgets', icon: <Layers size={15} /> },
+  { href: '/themes', label: 'Theme Gallery', desc: 'Browse 38 color palettes', icon: <Palette size={15} /> },
+  { href: '/templates', label: '22+ Templates', desc: 'Ready-to-ship profile layouts', icon: <FileText size={15} /> },
+  { href: '/visualize', label: 'Repo Visualizer', desc: 'Mermaid & module architecture maps', icon: <Activity size={15} /> },
+  { href: '/ai', label: 'AI Profile Lab', desc: 'BYOK Gemini / OpenAI / Ollama', icon: <Sparkles size={15} /> },
+  { href: '/readme-generator', label: 'README Generator', desc: 'One-click AI profile README', icon: <FileText size={15} /> },
+  { href: '/readme-agent', label: 'Live README Agent', desc: 'Real-time streaming writer', icon: <Terminal size={15} /> },
+  { href: '/roast', label: 'Profile Roast', desc: 'Playful GitHub roast card', icon: <Flame size={15} /> },
+  { href: '/wrapped', label: 'GitHub Wrapped', desc: 'Year-in-code summary', icon: <Wand2 size={15} /> },
+  { href: '/avatar', label: 'Avatar Studio', desc: 'SVG & 400–1024px PNG avatars', icon: <User size={15} /> },
+  { href: '/erased', label: 'Erased', desc: 'Interactive contribution canvas', icon: <Eraser size={15} /> },
+  { href: '/daily', label: 'Daily Dev Card', desc: '#BuildInPublic daily card', icon: <Calendar size={15} /> },
 ];
 
 export const SiteNavbar: React.FC = () => {
@@ -57,371 +64,391 @@ export const SiteNavbar: React.FC = () => {
   const { data: session } = useSession();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [query, setQuery] = useState('');
 
-  const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
-    return pathname.startsWith(href);
-  };
-
+  const isLight = theme === 'light';
   const user = session?.user;
   const isLoggedIn = !!user;
 
-  const dockItems: DockItemData[] = useMemo(
-    () => [
-      {
-        label: 'Studio',
-        icon: <Terminal size={20} />,
-        active: pathname === '/',
-        onClick: () => router.push('/'),
-      },
-      {
-        label: 'Skins',
-        icon: <Layers size={20} />,
-        active: pathname.startsWith('/skins'),
-        onClick: () => router.push('/skins/repo'),
-      },
-      {
-        label: 'Cards',
-        icon: <LayoutGrid size={20} />,
-        active: pathname.startsWith('/cards'),
-        onClick: () => router.push('/cards'),
-      },
-      {
-        label: 'Themes',
-        icon: <Palette size={20} />,
-        active: pathname.startsWith('/themes'),
-        onClick: () => router.push('/themes'),
-      },
-      {
-        label: 'Avatar',
-        icon: <User size={20} />,
-        active: pathname.startsWith('/avatar'),
-        onClick: () => router.push('/avatar'),
-      },
-      {
-        label: 'AI Lab',
-        icon: <Sparkles size={20} />,
-        active: pathname.startsWith('/ai'),
-        onClick: () => router.push('/ai'),
-      },
-      {
-        label: 'Wrapped',
-        icon: <Wand2 size={20} />,
-        active: pathname.startsWith('/wrapped'),
-        onClick: () => router.push('/wrapped'),
-      },
-      {
-        label: 'Visualizer',
-        icon: <Activity size={20} />,
-        active: pathname.startsWith('/visualize'),
-        onClick: () => router.push('/visualize'),
-      },
-    ],
-    [pathname, router]
+  const isTabActive = (href: string) => {
+    if (href === '/') return pathname === '/';
+    if (href === '/cards/svg') return pathname === '/cards/svg';
+    if (href === '/cards') return pathname === '/cards';
+    if (href === '/skins/repo') return pathname.startsWith('/skins');
+    return pathname.startsWith(href);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setPaletteOpen(false);
+        setToolsOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const filteredTools = ALL_TOOLS.filter(
+    (t) =>
+      t.label.toLowerCase().includes(query.toLowerCase()) ||
+      t.desc.toLowerCase().includes(query.toLowerCase())
   );
 
   return (
     <>
-      <div className="sticky top-0 z-50 px-3 pt-4 md:px-6 pointer-events-none">
-        <header
-          className="max-w-7xl mx-auto pointer-events-auto rounded-full transition-all duration-300"
-          style={{
-            background: 'var(--bg-nav)',
-            backdropFilter: 'blur(26px) saturate(190%)',
-            WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-            border: '1px solid var(--glass-border)',
-            boxShadow: 'inset 0 1px 0 var(--glass-highlight), var(--glass-shadow)',
-          }}
-        >
-          <div className="px-3.5 md:px-5 flex items-center justify-between h-14 gap-3">
-            {/* Brand */}
-            <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+      <header className="sticky top-0 z-50 pt-3 px-3 sm:px-6 pointer-events-none">
+        <div className="max-w-5xl mx-auto pointer-events-auto">
+          <nav
+            aria-label="Primary Navigation"
+            className="liquid-glass-elevated flex items-center justify-between gap-2 px-3 py-2"
+            style={{ borderRadius: '9999px' }}
+          >
+            {/* Brand — Always visible on mobile & desktop */}
+            <Link href="/" className="flex items-center gap-2.5 shrink-0 pl-1">
               <div
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-transform duration-200 group-hover:scale-105"
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
                 style={{
-                  background: 'linear-gradient(135deg, var(--accent) 0%, #6366f1 100%)',
-                  border: '1px solid rgba(255,255,255,0.28)',
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.42), 0 8px 20px -6px rgba(var(--accent-rgb), 0.55)',
+                  background: isLight
+                    ? 'linear-gradient(135deg, #0b1220 0%, #1e293b 100%)'
+                    : 'rgba(255, 255, 255, 0.10)',
+                  border: '1px solid var(--glass-border-strong)',
+                  boxShadow: 'var(--glass-rim)',
                 }}
               >
-                <span className="font-bold text-xs tracking-tight text-white">GC</span>
+                <span
+                  className="font-bold text-xs tracking-tight"
+                  style={{ color: '#ffffff' }}
+                >
+                  GC
+                </span>
               </div>
               <span
-                className="font-bold text-base tracking-tight hidden sm:block"
+                className="font-bold text-sm tracking-tight whitespace-nowrap"
                 style={{ color: 'var(--text-primary)' }}
               >
                 GitCraft
               </span>
             </Link>
 
-            {/* Desktop Nav */}
-            <nav className="hidden xl:flex items-center gap-1">
-              {DESKTOP_PRIMARY_LINKS.map((link) => {
-                const active = isActive(link.href);
+            {/* Desktop Capsule Pill Tabs */}
+            <div
+              className="hidden lg:flex items-center gap-1 p-1 rounded-full"
+              style={{
+                background: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid var(--glass-border)',
+              }}
+            >
+              {PRIMARY_TABS.map((tab) => {
+                const active = isTabActive(tab.href);
                 return (
                   <Link
-                    key={link.href}
-                    href={link.href}
-                    className="px-3 py-1.5 font-medium text-xs flex items-center gap-1.5 rounded-full transition-all duration-200 whitespace-nowrap"
+                    key={tab.href}
+                    href={tab.href}
+                    className="relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors"
                     style={{
-                      color: active ? '#ffffff' : 'var(--text-secondary)',
-                      background: active
-                        ? 'linear-gradient(135deg, var(--accent) 0%, #6366f1 100%)'
-                        : 'transparent',
-                      border: active ? '1px solid rgba(255,255,255,0.24)' : '1px solid transparent',
-                      boxShadow: active
-                        ? 'inset 0 1px 0 rgba(255,255,255,0.35), 0 6px 18px -6px rgba(var(--accent-rgb), 0.5)'
-                        : 'none',
+                      color: active
+                        ? isLight
+                          ? '#ffffff'
+                          : '#030407'
+                        : 'var(--text-secondary)',
                     }}
                   >
-                    {link.icon}
-                    {link.label}
+                    {active && (
+                      <motion.span
+                        layoutId="activeNavPill"
+                        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                        className="absolute inset-0 rounded-full"
+                        style={{
+                          background: isLight ? '#0b1220' : '#ffffff',
+                          zIndex: 0,
+                        }}
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
                   </Link>
                 );
               })}
-            </nav>
 
-            {/* Right side */}
-            <div className="flex items-center gap-2 shrink-0">
-              <Link
-                href="/cards"
-                className="hidden md:flex px-4 py-2 rounded-full font-semibold text-xs items-center gap-1.5 transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap text-white"
-                style={{
-                  background: 'linear-gradient(135deg, var(--accent) 0%, #6366f1 100%)',
-                  border: '1px solid rgba(255,255,255,0.26)',
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.38), 0 10px 24px -8px rgba(var(--accent-rgb), 0.55)',
-                }}
-              >
-                <Sparkles size={13} />
-                Launch Studio
-              </Link>
+              {/* Tools Dropdown */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setToolsOpen((p) => !p)}
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 transition-colors"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Tools <ChevronDown size={13} />
+                </button>
 
-              {/* Theme toggle */}
+                <AnimatePresence>
+                  {toolsOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                      transition={{ duration: 0.18 }}
+                      className="absolute right-0 mt-3 w-80 p-2 rounded-3xl liquid-glass-elevated grid grid-cols-1 gap-1 max-h-[70vh] overflow-y-auto"
+                    >
+                      {ALL_TOOLS.filter((t) => !PRIMARY_TABS.some((p) => p.href === t.href)).map((tool) => (
+                        <Link
+                          key={tool.href}
+                          href={tool.href}
+                          onClick={() => setToolsOpen(false)}
+                          className="flex items-start gap-3 px-3 py-2 rounded-2xl transition-colors hover:bg-white/10"
+                        >
+                          <span className="mt-0.5" style={{ color: 'var(--accent)' }}>
+                            {tool.icon}
+                          </span>
+                          <div>
+                            <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                              {tool.label}
+                            </div>
+                            <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                              {tool.desc}
+                            </div>
+                          </div>
+                        </Link>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Right Controls */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Command Palette Trigger */}
               <button
-                onClick={toggleTheme}
-                className="p-2 rounded-full transition-all duration-200 hover:scale-105"
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono transition-colors"
                 style={{
+                  background: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)',
                   border: '1px solid var(--glass-border)',
-                  boxShadow: 'inset 0 1px 0 var(--glass-highlight)',
-                  backgroundColor: 'var(--glass-bg)',
-                  color: 'var(--text-primary)',
+                  color: 'var(--text-secondary)',
                 }}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                aria-label="Toggle theme"
+                title="Quick Jump (Ctrl/Cmd + K)"
               >
-                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                <Command size={12} />
+                <span>K</span>
               </button>
 
-              {/* Auth section */}
+              {/* Theme Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+                style={{
+                  background: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid var(--glass-border)',
+                  color: 'var(--text-primary)',
+                }}
+                title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+                aria-label="Toggle theme"
+              >
+                {isLight ? <Moon size={14} /> : <Sun size={14} />}
+              </button>
+
+              {/* Auth */}
               {isLoggedIn ? (
-                <div className="hidden md:flex items-center gap-2">
+                <div className="hidden md:flex items-center gap-1.5">
                   <div
                     className="flex items-center gap-2 px-2.5 py-1 rounded-full"
                     style={{
+                      background: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)',
                       border: '1px solid var(--glass-border)',
-                      backgroundColor: 'var(--glass-bg)',
-                      boxShadow: 'inset 0 1px 0 var(--glass-highlight)',
                     }}
                   >
-                    {(user as any)?.avatarUrl ? (
+                    {(user as any).avatarUrl ? (
                       <img
                         src={(user as any).avatarUrl}
-                        alt={user?.name || ''}
-                        className="w-6 h-6 rounded-full"
-                        style={{ border: '1px solid var(--glass-border-strong)' }}
+                        alt={user.name || 'User'}
+                        className="w-5 h-5 rounded-full"
                       />
                     ) : (
-                      <div
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-semibold text-white"
-                        style={{ background: 'linear-gradient(135deg, var(--purple), var(--accent))' }}
-                      >
-                        {user?.name?.charAt(0) || 'U'}
-                      </div>
+                      <User size={13} style={{ color: 'var(--accent)' }} />
                     )}
-                    <span className="font-mono text-[11px] hidden 2xl:block" style={{ color: 'var(--text-secondary)' }}>
-                      {(user as any)?.login || user?.name}
+                    <span className="text-xs font-mono font-medium" style={{ color: 'var(--text-primary)' }}>
+                      @{(user as any).login || user.name}
                     </span>
                   </div>
                   <button
-                    onClick={() => signOut({ callbackUrl: '/' })}
-                    className="p-2 rounded-full transition-all duration-200 hover:scale-105"
+                    type="button"
+                    onClick={() => signOut()}
+                    className="w-8 h-8 rounded-full flex items-center justify-center"
                     style={{
-                      border: '1px solid var(--glass-border)',
-                      backgroundColor: 'var(--glass-bg)',
-                      color: 'var(--text-secondary)',
-                      boxShadow: 'inset 0 1px 0 var(--glass-highlight)',
+                      background: 'var(--danger-light)',
+                      color: 'var(--danger)',
+                      border: '1px solid rgba(239, 68, 68, 0.25)',
                     }}
-                    title="Sign out"
-                    aria-label="Sign out"
+                    title="Sign Out"
                   >
-                    <LogOut size={14} />
+                    <LogOut size={13} />
                   </button>
                 </div>
               ) : (
                 <Link
                   href="/sign-in"
-                  className="hidden md:flex px-3.5 py-1.5 rounded-full font-medium text-xs items-center gap-1.5 transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap"
+                  className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-transform hover:-translate-y-0.5"
                   style={{
-                    backgroundColor: 'var(--glass-bg)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--glass-border)',
-                    boxShadow: 'inset 0 1px 0 var(--glass-highlight)',
+                    background: isLight ? '#0b1220' : '#ffffff',
+                    color: isLight ? '#ffffff' : '#030407',
                   }}
                 >
-                  <LogIn size={13} />
+                  <LogIn size={12} />
                   Sign In
                 </Link>
               )}
 
-              {/* GitHub link */}
               <a
-                href="https://github.com/Crystal-Studio-Labs"
+                href="https://github.com/Crystal-Studio-Labs/GitCraft"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-2 rounded-full transition-all duration-200 hidden sm:flex hover:scale-105"
+                className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center"
                 style={{
+                  background: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)',
                   border: '1px solid var(--glass-border)',
-                  backgroundColor: 'var(--glass-bg)',
                   color: 'var(--text-primary)',
-                  boxShadow: 'inset 0 1px 0 var(--glass-highlight)',
                 }}
                 aria-label="GitHub"
               >
-                <Github size={15} />
+                <Github size={14} />
               </a>
 
-              {/* Mobile / compact menu hamburger */}
+              {/* Mobile Hamburger */}
               <button
+                type="button"
                 onClick={() => setMobileOpen(!mobileOpen)}
-                className="xl:hidden p-2 rounded-full transition-all duration-200"
+                className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center"
                 style={{
+                  background: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)',
                   border: '1px solid var(--glass-border)',
-                  backgroundColor: 'var(--glass-bg)',
                   color: 'var(--text-primary)',
-                  boxShadow: 'inset 0 1px 0 var(--glass-highlight)',
                 }}
-                aria-label="Toggle navigation menu"
+                aria-label="Menu"
               >
                 {mobileOpen ? <X size={15} /> : <Menu size={15} />}
               </button>
             </div>
-          </div>
-        </header>
+          </nav>
 
-        {/* Mobile / Tablet Floating Glass Drawer */}
-        {mobileOpen && (
-          <div
-            className="xl:hidden max-w-7xl mx-auto mt-2.5 p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-3xl pointer-events-auto"
-            style={{
-              background: 'var(--glass-bg-elevated)',
-              backdropFilter: 'blur(26px) saturate(190%)',
-              WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-              border: '1px solid var(--glass-border)',
-              boxShadow: 'inset 0 1px 0 var(--glass-highlight-strong), var(--glass-shadow)',
-            }}
-          >
-            {NAV_LINKS.map((link) => {
-              const active = isActive(link.href);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="block px-3.5 py-2.5 rounded-2xl font-medium text-xs transition-all"
-                  style={{
-                    color: active ? '#ffffff' : 'var(--text-primary)',
-                    background: active
-                      ? 'linear-gradient(135deg, var(--accent) 0%, #6366f1 100%)'
-                      : 'var(--glass-bg)',
-                    border: '1px solid var(--glass-border)',
-                    boxShadow: active
-                      ? 'inset 0 1px 0 rgba(255,255,255,0.32)'
-                      : 'inset 0 1px 0 var(--glass-highlight)',
-                  }}
-                >
-                  <span className="flex items-center gap-2">
-                    {link.icon}
-                    {link.label}
-                  </span>
-                </Link>
-              );
-            })}
-
-            {/* Mobile auth */}
-            {isLoggedIn ? (
-              <div
-                className="col-span-2 sm:col-span-3 flex items-center justify-between px-3.5 py-2.5 rounded-2xl"
-                style={{ backgroundColor: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}
+          {/* Mobile Drawer */}
+          <AnimatePresence>
+            {mobileOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="lg:hidden mt-2 p-4 rounded-3xl liquid-glass-elevated"
               >
-                <div className="flex items-center gap-2">
-                  {(user as any)?.avatarUrl ? (
-                    <img src={(user as any).avatarUrl} alt="" className="w-6 h-6 rounded-full" />
-                  ) : (
-                    <div
-                      className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-semibold text-white"
-                      style={{ background: 'linear-gradient(135deg, var(--purple), var(--accent))' }}
-                    >
-                      {user?.name?.charAt(0) || 'U'}
-                    </div>
-                  )}
-                  <span className="font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    {(user as any)?.login || user?.name}
-                  </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {ALL_TOOLS.map((link) => {
+                    const active = pathname === link.href;
+                    return (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        onClick={() => setMobileOpen(false)}
+                        className="px-3 py-2.5 rounded-2xl text-xs font-semibold flex items-center gap-2 transition-colors"
+                        style={{
+                          color: active ? (isLight ? '#ffffff' : '#030407') : 'var(--text-primary)',
+                          background: active
+                            ? isLight
+                              ? '#0b1220'
+                              : '#ffffff'
+                            : isLight
+                            ? 'rgba(15, 23, 42, 0.04)'
+                            : 'rgba(255, 255, 255, 0.05)',
+                          border: '1px solid var(--glass-border)',
+                        }}
+                      >
+                        {link.icon}
+                        <span className="truncate">{link.label}</span>
+                      </Link>
+                    );
+                  })}
                 </div>
-                <button
-                  onClick={() => {
-                    signOut({ callbackUrl: '/' });
-                    setMobileOpen(false);
-                  }}
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  <LogOut size={16} />
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/sign-in"
-                onClick={() => setMobileOpen(false)}
-                className="col-span-2 sm:col-span-3 block px-3.5 py-2.5 rounded-2xl font-medium text-xs text-center"
-                style={{
-                  backgroundColor: 'var(--glass-bg)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--glass-border)',
-                }}
-              >
-                <span className="flex items-center justify-center gap-2">
-                  <LogIn size={14} /> Sign In with GitHub
-                </span>
-              </Link>
+                {!isLoggedIn && (
+                  <Link
+                    href="/sign-in"
+                    onClick={() => setMobileOpen(false)}
+                    className="btn-primary w-full mt-3 text-xs py-2.5"
+                  >
+                    <Github size={14} /> Optional GitHub Sign In
+                  </Link>
+                )}
+              </motion.div>
             )}
-          </div>
-        )}
-      </div>
+          </AnimatePresence>
+        </div>
+      </header>
 
-      {/* Floating macOS-style Apple Liquid Glass Dock */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 hidden md:flex pointer-events-auto">
-        <Dock
-          items={dockItems}
-          position="bottom"
-          theme={theme === 'light' ? 'light' : 'dark'}
-          baseItemSize={44}
-          magnification={64}
-          distance={140}
-          panelHeight={62}
-          gap={8}
-          roundness={22}
-          tiles
-          showLabels
-          showIndicators
-          accentColor={theme === 'light' ? '#2563eb' : '#38bdf8'}
-          style={{
-            border: '1px solid var(--glass-border)',
-            boxShadow: 'inset 0 1px 0 var(--glass-highlight-strong), var(--glass-shadow)',
-            backdropFilter: 'blur(26px) saturate(190%)',
-            WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-          }}
-        />
-      </div>
+      {/* Command Palette Modal (⌘K) */}
+      <AnimatePresence>
+        {paletteOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-start justify-center pt-24 px-4"
+            style={{ background: 'rgba(0, 0, 0, 0.55)', backdropFilter: 'blur(8px)' }}
+            onClick={() => setPaletteOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: -12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.97 }}
+              className="w-full max-w-lg rounded-3xl liquid-glass-elevated p-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <input
+                type="text"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Jump to studio, skins, visualizer, roast..."
+                className="mb-3"
+              />
+              <div className="max-h-72 overflow-y-auto space-y-1">
+                {filteredTools.map((t) => (
+                  <button
+                    key={t.href}
+                    type="button"
+                    onClick={() => {
+                      setPaletteOpen(false);
+                      setQuery('');
+                      router.push(t.href);
+                    }}
+                    className="w-full text-left flex items-center justify-between px-3 py-2.5 rounded-2xl transition-colors hover:bg-white/10"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span style={{ color: 'var(--accent)' }}>{t.icon}</span>
+                      <div>
+                        <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                          {t.label}
+                        </div>
+                        <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          {t.desc}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
+                      {t.href}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };

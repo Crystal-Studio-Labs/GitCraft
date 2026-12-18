@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { ProfileConfig } from '@/types/profile';
 import { Eye, Code, Copy, Check, Download, Image as ImageIcon, ExternalLink, Palette } from 'lucide-react';
 import { SVG_THEMES } from '@/lib/svgThemes';
@@ -90,7 +92,10 @@ export const ReadmeCanvas: React.FC<ReadmeCanvasProps> = ({
 
   const themeColors = getThemeColors();
   const username = config.stats.githubUsername || 'octocat';
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+  const [baseUrl, setBaseUrl] = useState('');
+  useEffect(() => {
+    setBaseUrl(window.location.origin);
+  }, []);
 
   const getCardUrl = (cardId: string, mode?: 'dark' | 'light') => {
     const base = `${baseUrl}/api/card/${cardId}?user=${encodeURIComponent(username)}&theme=${encodeURIComponent(svgTheme)}`;
@@ -250,7 +255,11 @@ export const ReadmeCanvas: React.FC<ReadmeCanvasProps> = ({
                       <p className="text-[11px] font-medium tracking-wide mb-2 opacity-60">
                         About
                       </p>
-                      <p className="whitespace-pre-wrap opacity-90">{config.bio.content}</p>
+                      <div className="prose prose-invert max-w-none text-sm leading-relaxed space-y-2 opacity-90 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:my-1 [&_strong]:font-semibold">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {config.bio.content}
+                        </ReactMarkdown>
+                      </div>
                     </div>
                   );
                 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Copy, Check, Download, ExternalLink, Eye, Layers, Wand2, SunMoon } from 'lucide-react';
 import { SVG_THEMES } from '@/lib/svgThemes';
 import {
@@ -105,7 +105,10 @@ export function SvgCardGrid({
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'classic' | 'dynamic'>('all');
 
   const cardDef = CARD_TYPES.find((c) => c.id === selectedCard) || CARD_TYPES[0];
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+  const [baseUrl, setBaseUrl] = useState('');
+  useEffect(() => {
+    setBaseUrl(window.location.origin);
+  }, []);
   const user = username || 'octocat';
 
   const buildUrl = (m: 'dark' | 'light') => {

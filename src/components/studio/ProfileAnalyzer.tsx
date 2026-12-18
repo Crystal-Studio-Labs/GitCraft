@@ -88,7 +88,7 @@ export const ProfileAnalyzer: React.FC<ProfileAnalyzerProps> = ({ config, onChan
       <form onSubmit={handleAnalyze} className="flex flex-col sm:flex-row gap-2.5 mb-4">
         <div className="flex-1 relative">
           <span
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm z-10 pointer-events-none"
             style={{ color: 'var(--text-muted)' }}
           >
             @
@@ -98,9 +98,10 @@ export const ProfileAnalyzer: React.FC<ProfileAnalyzerProps> = ({ config, onChan
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             disabled={analyzing}
-            className="w-full pl-8 pr-4 py-2.5 rounded-full font-mono text-sm focus:outline-none"
+            className="w-full rounded-full font-mono text-sm focus:outline-none"
             placeholder="GitHub username"
             style={{
+              paddingLeft: '2.1rem',
               border: '1px solid var(--border-light)',
               backgroundColor: 'var(--bg-input)',
               color: 'var(--text-primary)',

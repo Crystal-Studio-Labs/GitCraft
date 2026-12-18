@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Copy, Check, Download, Eye, Code2, Maximize2, Minimize2 } from 'lucide-react';
 import {
   type ReadmeTemplate,
@@ -56,7 +56,10 @@ function Section({
   style: DesignStyleId;
   previewMode: 'dark' | 'light';
 }) {
-  const base = typeof window !== 'undefined' ? window.location.origin : '';
+  const [base, setBase] = useState('');
+  useEffect(() => {
+    setBase(window.location.origin);
+  }, []);
   const t = SVG_THEMES[theme] || SVG_THEMES.default;
 
   switch (section.type) {
@@ -289,7 +292,10 @@ export function ReadmePreview({
   const activeSkin = skin || template.skin || 'liquid-glass';
   const activeStyle = style || template.style || 'aura';
   const previewMode: 'dark' | 'light' = mode === 'light' ? 'light' : 'dark';
-  const base = typeof window !== 'undefined' ? window.location.origin : '';
+  const [base, setBase] = useState('');
+  useEffect(() => {
+    setBase(window.location.origin);
+  }, []);
 
   const markdown = useMemo(
     () =>

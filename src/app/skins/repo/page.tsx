@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import {
@@ -34,9 +34,10 @@ export default function RepoSkinsPage() {
   const [dualMode, setDualMode] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const origin = useMemo(() => {
-    if (typeof window !== 'undefined') return window.location.origin;
-    return '';
+  const [origin, setOrigin] = useState('');
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
   }, []);
 
   const buildUrl = (section: string, targetMode: SvgMode, extra = '') => {

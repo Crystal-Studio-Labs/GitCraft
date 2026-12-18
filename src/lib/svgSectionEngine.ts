@@ -761,7 +761,7 @@ function wrapSvg(w: number, h: number, p: ResolvedPalette, idPrefix: string, bod
   <style>
     text { font-family: ${p.fontSans}; }
     .mono { font-family: ${p.fontMono}; }
-    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeUp { from { opacity: 0; } to { opacity: 1; } }
     @keyframes pulseGlow { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
     @keyframes auraFloat { 0%, 100% { transform: translate(0px, 0px); } 50% { transform: translate(-8px, 6px); } }
     @keyframes barGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -1318,7 +1318,7 @@ export function renderSkinWidgetSection(
 export function renderRepoHeroSection(repo: SectionRepoDetails, opts: RenderOptions): string {
   const p = resolvePalette(opts.theme, opts.mode, opts.skin);
   const w = 900;
-  const h = 210;
+  const h = 232;
   const primaryLang = repo.languages[0]?.name || 'Code';
   const topics = repo.topics.slice(0, 4);
 
@@ -1328,8 +1328,8 @@ export function renderRepoHeroSection(repo: SectionRepoDetails, opts: RenderOpti
     <text x="862" y="39" text-anchor="end" font-size="10" class="mono" fill="${p.textMuted}">${escapeXml(repo.license || 'OPEN SOURCE')} • ${escapeXml(repo.defaultBranch)}</text>
 
     <g class="fade-1">
-      <text x="28" y="92" font-size="30" font-weight="800" fill="${p.text}">${escapeXml(truncate(repo.owner, 22))}/<tspan fill="${p.accent}">${escapeXml(truncate(repo.repo, 24))}</tspan></text>
-      <text x="28" y="124" font-size="14" fill="${p.textMuted}">${escapeXml(truncate(repo.description || 'Repository overview generated live from GitHub metadata.', 88))}</text>
+      <text x="28" y="90" font-size="30" font-weight="800" fill="${p.text}">${escapeXml(truncate(repo.owner, 22))}/<tspan fill="${p.accent}">${escapeXml(truncate(repo.repo, 24))}</tspan></text>
+      <text x="28" y="122" font-size="14" fill="${p.textMuted}">${escapeXml(truncate(repo.description || 'Repository overview generated live from GitHub metadata.', 88))}</text>
     </g>
 
     <g transform="translate(28, 146)" class="fade-2">
@@ -1344,8 +1344,8 @@ export function renderRepoHeroSection(repo: SectionRepoDetails, opts: RenderOpti
         .join('')}
     </g>
 
-    <line x1="28" y1="176" x2="862" y2="176" stroke="${p.border}" stroke-width="1" opacity="0.6"/>
-    <g transform="translate(28, 194)" class="fade-3">
+    <line x1="28" y1="184" x2="862" y2="184" stroke="${p.border}" stroke-width="1" opacity="0.6"/>
+    <g transform="translate(28, 208)" class="fade-3">
       <text x="0" y="0" font-size="11" class="mono" fill="${p.text}">★ ${formatNum(repo.stars)} stars   ⑂ ${formatNum(repo.forks)} forks   ◉ ${formatNum(repo.openIssues)} issues</text>
       <text x="834" y="0" text-anchor="end" font-size="11" class="mono" fill="${p.accent}">${escapeXml(primaryLang)}</text>
     </g>
