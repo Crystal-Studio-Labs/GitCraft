@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="GitCraft Logo">
+  <defs>
+    <linearGradient id="gc-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1224"/>
+      <stop offset="55%" stop-color="#090d1a"/>
+      <stop offset="100%" stop-color="#130f26"/>
+    </linearGradient>
+    <linearGradient id="gc-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#e879f9" stop-opacity="0.65"/>
+    </linearGradient>
+    <linearGradient id="gc-prism" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+    <radialGradient id="gc-glow" cx="35%" cy="28%" r="65%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#6366f1" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#090d1a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Obsidian Glass Tile -->
+  <rect x="20" y="20" width="472" height="472" rx="112" fill="url(#gc-bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="112" fill="url(#gc-glow)"/>
+  <rect x="22" y="22" width="468" height="468" rx="110" fill="none" stroke="url(#gc-rim)" stroke-width="4"/>
+
+  <!-- Top Specular Glass Sheen -->
+  <path d="M 132 24 H 380 C 440 24 488 72 488 132 V 165 C 390 120 122 120 24 165 V 132 C 24 72 72 24 132 24 Z" fill="#ffffff" opacity="0.05"/>
+
+  <!-- Outer Geometric Craft Hex / Prism Frame -->
+  <path d="M 256 88 L 392 166 V 322 L 256 400 L 120 322 V 166 Z" fill="rgba(255,255,255,0.03)" stroke="url(#gc-prism)" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- Inner Git Branch + Craft Spark -->
+  <path d="M 192 172 V 324" fill="none" stroke="#e2e8f0" stroke-width="18" stroke-linecap="round"/>
+  <path d="M 192 276 C 192 232 320 244 320 192" fill="none" stroke="url(#gc-prism)" stroke-width="18" stroke-linecap="round"/>
+
+  <!-- Commit Nodes -->
+  <circle cx="192" cy="172" r="24" fill="#090d1a" stroke="#38bdf8" stroke-width="12"/>
+  <circle cx="192" cy="324" r="24" fill="#090d1a" stroke="#818cf8" stroke-width="12"/>
+  <circle cx="320" cy="192" r="24" fill="#090d1a" stroke="#ec4899" stroke-width="12"/>
+
+  <!-- Crystal Accent Diamond -->
+  <path d="M 320 284 L 336 308 L 320 332 L 304 308 Z" fill="#38bdf8" opacity="0.9"/>
+</svg>

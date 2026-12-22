@@ -1,0 +1,68 @@
+# Copy this file to .github/workflows/gitcraft-static-cards.yml in your
+# <username>/<username> GitHub profile repository to generate static SVGs
+# on a schedule instead of hot-linking a live server.
+
+name: Update GitCraft Static Cards
+
+on:
+  schedule:
+    - cron: '0 */12 * * *' # Every 12 hours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-cards:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout profile repository
+        uses: actions/checkout@v4
+
+      - name: Checkout GitCraft renderer
+        uses: actions/checkout@v4
+        with:
+          repository: Crystal-Studio-Labs/GitCraft
+          path: _gitcraft
+          sparse-checkout: |
+            scripts/generate-static-cards.mjs
+            src/lib/svgThemes.ts
+            src/lib/svgSectionEngine.ts
+            src/lib/github.ts
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install TypeScript compiler for renderer
+        working-directory: _gitcraft
+        run: npm install --no-save typescript
+
+      - name: Render static SVG cards
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node _gitcraft/scripts/generate-static-cards.mjs \
+            --username "${{ github.repository_owner }}" \
+            --sections "hero,stats,stack,projects,heatmap" \
+            --skin "liquid-glass" \
+            --theme "default" \
+            --style "aura" \
+            --modes "dark,light" \
+            --out "assets/gitcraft"
+
+      - name: Clean temporary renderer checkout
+        run: rm -rf _gitcraft
+
+      - name: Commit updated SVG cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/gitcraft
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update GitCraft static profile cards"
+            git push
+          else
+            echo "No SVG changes to commit."
+          fi

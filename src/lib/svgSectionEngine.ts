@@ -88,6 +88,11 @@ export const SVG_CACHE_HEADERS = {
   'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
 };
 
+export const SVG_FALLBACK_HEADERS = {
+  'Content-Type': 'image/svg+xml; charset=utf-8',
+  'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=300',
+};
+
 export interface ResolvedPalette extends SvgThemeColors {
   mode: SvgMode;
   skin: SkinId;
@@ -783,6 +788,9 @@ function wrapSvg(w: number, h: number, p: ResolvedPalette, idPrefix: string, bod
     .bar-fill { transform-origin: left center; animation: barGrow 0.8s cubic-bezier(.22,1,.36,1) both; }
     .tower { transform-origin: bottom center; animation: riseTower 3.2s ease-in-out infinite; }
     ${extraCss}
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
   <g transform="translate(1,1)">
     ${backdrop}
@@ -1678,14 +1686,29 @@ export function renderQuoteSection(user: SectionUserData, opts: RenderOptions): 
   return wrapSvg(w, h, p, 'quote', body);
 }
 
-export function renderErrorSvg(message: string, theme = 'default', mode: SvgMode = 'dark', skin: SkinId = 'liquid-glass'): string {
+export function renderRateLimitSvg(theme = 'default', mode: SvgMode = 'dark', skin: SkinId = 'liquid-glass'): string {
   const p = resolvePalette(theme, mode, skin);
   return wrapSvg(
-    520,
-    120,
+    420,
+    96,
+    p,
+    'rl',
+    `<text x="210" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="${p.text}">Rate limit reached</text>
+     <text x="210" y="66" text-anchor="middle" font-size="10" class="mono" fill="${p.textMuted}">GitHub data temporarily unavailable — try again shortly.</text>`
+  );
+}
+
+export function renderErrorSvg(message: string, theme = 'default', mode: SvgMode = 'dark', skin: SkinId = 'liquid-glass'): string {
+  if (/rate limit|403|429/i.test(message)) {
+    return renderRateLimitSvg(theme, mode, skin);
+  }
+  const p = resolvePalette(theme, mode, skin);
+  return wrapSvg(
+    460,
+    104,
     p,
     'err',
-    `<text x="260" y="54" text-anchor="middle" font-size="14" font-weight="700" fill="${p.text}">${escapeXml(truncate(message, 60))}</text>
-     <text x="260" y="78" text-anchor="middle" font-size="10" class="mono" fill="${p.textMuted}">Check username/repo spelling or try again shortly.</text>`
+    `<text x="230" y="46" text-anchor="middle" font-size="13.5" font-weight="700" fill="${p.text}">${escapeXml(truncate(message, 52))}</text>
+     <text x="230" y="70" text-anchor="middle" font-size="10" class="mono" fill="${p.textMuted}">Check username/repo or try again shortly.</text>`
   );
 }

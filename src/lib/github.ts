@@ -159,7 +159,7 @@ export function getLanguageColor(language: string): string {
   return LANGUAGE_COLORS[language] || '#8b949e';
 }
 
-// Simple in-memory TTL cache (5–15 min)
+// In-memory LRU cache with stale-fallback support
 interface CacheEntry<T> {
   value: T;
   expiresAt: number;
@@ -169,32 +169,86 @@ const CACHE_DEFAULT_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const CACHE_LONG_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const CACHE_SHORT_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const cache = new Map<string, CacheEntry<unknown>>();
-const MAX_CACHE_ENTRIES = 200;
+const MAX_CACHE_ENTRIES = 250;
+
+export class GitHubApiError extends Error {
+  status: number;
+  isRateLimit: boolean;
+
+  constructor(message: string, status: number, isRateLimit = false) {
+    super(message);
+    this.name = 'GitHubApiError';
+    this.status = status;
+    this.isRateLimit = isRateLimit;
+  }
+}
 
 function getCached<T>(key: string): T | null {
   const entry = cache.get(key);
   if (!entry) return null;
   if (Date.now() > entry.expiresAt) {
-    cache.delete(key);
     return null;
   }
+  // Promote in LRU order
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry.value as T;
+}
+
+function getStaleCached<T>(key: string): T | null {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  cache.delete(key);
+  cache.set(key, entry);
   return entry.value as T;
 }
 
 function setCached<T>(key: string, value: T, ttlMs: number = CACHE_DEFAULT_TTL_MS): void {
-  if (cache.size >= MAX_CACHE_ENTRIES) {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = cache.keys().next().value;
     if (oldestKey) cache.delete(oldestKey);
   }
   cache.set(key, { value, expiresAt: Date.now() + ttlMs });
 }
 
-function resolveToken(token?: string): string | undefined {
-  if (token && token.trim()) return token.trim();
-  if (typeof process !== 'undefined' && process.env && process.env.GITHUB_TOKEN) {
-    return process.env.GITHUB_TOKEN.trim();
+// Token pool & rate-limit cooldown rotation (GITHUB_TOKENS comma-separated or GITHUB_TOKEN)
+const TOKEN_COOLDOWN_MS = 15 * 60 * 1000;
+const tokenCooldowns = new Map<string, number>();
+let tokenCursor = 0;
+
+function getTokenPool(explicitToken?: string): string[] {
+  const tokens: string[] = [];
+  if (explicitToken && explicitToken.trim()) {
+    tokens.push(explicitToken.trim());
   }
-  return undefined;
+  if (typeof process !== 'undefined' && process.env) {
+    if (process.env.GITHUB_TOKENS) {
+      for (const raw of process.env.GITHUB_TOKENS.split(',')) {
+        const t = raw.trim();
+        if (t && !tokens.includes(t)) tokens.push(t);
+      }
+    }
+    if (process.env.GITHUB_TOKEN) {
+      const t = process.env.GITHUB_TOKEN.trim();
+      if (t && !tokens.includes(t)) tokens.push(t);
+    }
+  }
+  return tokens;
+}
+
+function resolveToken(token?: string): string | undefined {
+  const pool = getTokenPool(token);
+  const now = Date.now();
+  for (let i = 0; i < pool.length; i++) {
+    const candidate = pool[(tokenCursor + i) % pool.length];
+    const until = tokenCooldowns.get(candidate) || 0;
+    if (now >= until) {
+      return candidate;
+    }
+  }
+  return pool[0];
 }
 
 function buildGitHubHeaders(token?: string): HeadersInit {
@@ -205,11 +259,53 @@ function buildGitHubHeaders(token?: string): HeadersInit {
   if (typeof window === 'undefined') {
     headers['User-Agent'] = 'GitCraft-Studio/1.0';
   }
-  const resolved = resolveToken(token);
-  if (resolved) {
-    headers.Authorization = `Bearer ${resolved}`;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   return headers;
+}
+
+async function fetchGitHubWithRotation(
+  url: string,
+  init?: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> },
+  explicitToken?: string
+): Promise<Response> {
+  const pool = getTokenPool(explicitToken);
+  const now = Date.now();
+  const candidates: Array<string | undefined> = [];
+
+  for (let i = 0; i < pool.length; i++) {
+    const idx = (tokenCursor + i) % pool.length;
+    const t = pool[idx];
+    if ((tokenCooldowns.get(t) || 0) <= now) {
+      candidates.push(t);
+    }
+  }
+  if (candidates.length === 0) {
+    candidates.push(undefined);
+  }
+
+  let lastRes: Response | null = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const activeToken = candidates[i];
+    const mergedHeaders: Record<string, string> = {
+      ...(buildGitHubHeaders(activeToken) as Record<string, string>),
+      ...(init?.headers || {}),
+    };
+    const res = await fetch(url, { ...init, headers: mergedHeaders });
+    lastRes = res;
+
+    if (res.status === 403 || res.status === 429) {
+      if (activeToken) {
+        tokenCooldowns.set(activeToken, Date.now() + TOKEN_COOLDOWN_MS);
+        tokenCursor = (tokenCursor + 1) % Math.max(1, pool.length);
+      }
+      continue;
+    }
+    return res;
+  }
+
+  return lastRes as Response;
 }
 
 function decodeBase64Utf8(base64: string): string {
@@ -342,65 +438,74 @@ export async function fetchGitHubProfile(
   const cached = getCached<GitHubProfileData>(cacheKey);
   if (cached) return cached;
 
-  const headers = buildGitHubHeaders(token);
   const encoded = encodeURIComponent(cleanUser);
 
-  const [userRes, reposRes] = await Promise.all([
-    fetch(`https://api.github.com/users/${encoded}`, { headers }),
-    fetch(`https://api.github.com/users/${encoded}/repos?per_page=100&sort=updated`, { headers }),
-  ]);
+  try {
+    const [userRes, reposRes] = await Promise.all([
+      fetchGitHubWithRotation(`https://api.github.com/users/${encoded}`, undefined, token),
+      fetchGitHubWithRotation(`https://api.github.com/users/${encoded}/repos?per_page=100&sort=updated`, undefined, token),
+    ]);
 
-  if (!userRes.ok) {
-    if (userRes.status === 404) {
-      throw new Error(`GitHub user "@${cleanUser}" not found`);
+    if (!userRes.ok) {
+      if (userRes.status === 404) {
+        throw new GitHubApiError(`User "@${cleanUser}" not found`, 404, false);
+      }
+      if (userRes.status === 403 || userRes.status === 429) {
+        throw new GitHubApiError('Rate limit reached', userRes.status, true);
+      }
+      if (userRes.status === 503 || userRes.status >= 500) {
+        throw new GitHubApiError('GitHub temporarily unavailable', userRes.status, false);
+      }
+      throw new GitHubApiError('Unable to fetch GitHub profile', userRes.status, false);
     }
-    if (userRes.status === 403) {
-      throw new Error('GitHub API rate limit exceeded. Try adding a GITHUB_TOKEN.');
+
+    const user = (await userRes.json()) as GitHubUser;
+    const rawRepos = reposRes.ok ? ((await reposRes.json()) as GitHubRepo[]) : [];
+    const repos = Array.isArray(rawRepos)
+      ? [...rawRepos].sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0))
+      : [];
+
+    let totalStars = 0;
+    let totalForks = 0;
+    const langCounts: Record<string, number> = {};
+
+    for (const repo of repos) {
+      totalStars += repo.stargazers_count || 0;
+      totalForks += repo.forks_count || 0;
+      if (repo.language) {
+        langCounts[repo.language] = (langCounts[repo.language] || 0) + 1;
+      }
     }
-    throw new Error(`GitHub API error (${userRes.status}) while fetching @${cleanUser}`);
+
+    const totalLangRepos = Object.values(langCounts).reduce((sum, n) => sum + n, 0) || 1;
+    const languages: LanguageBreakdown[] = Object.entries(langCounts)
+      .sort(([, a], [, b]) => b - a)
+      .map(([name, count]) => ({
+        name,
+        count,
+        percentage: Math.round((count / totalLangRepos) * 1000) / 10,
+        color: getLanguageColor(name),
+      }));
+
+    const topRepo = repos.length > 0 ? repos[0] : null;
+
+    const result: GitHubProfileData = {
+      user,
+      repos,
+      languages,
+      totalStars,
+      totalForks,
+      topRepo,
+    };
+
+    setCached(cacheKey, result, CACHE_DEFAULT_TTL_MS);
+    return result;
+  } catch (err) {
+    const stale = getStaleCached<GitHubProfileData>(cacheKey);
+    if (stale) return stale;
+    if (err instanceof GitHubApiError) throw err;
+    throw new GitHubApiError('GitHub temporarily unavailable', 503, false);
   }
-
-  const user = (await userRes.json()) as GitHubUser;
-  const rawRepos = reposRes.ok ? ((await reposRes.json()) as GitHubRepo[]) : [];
-  const repos = Array.isArray(rawRepos)
-    ? [...rawRepos].sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0))
-    : [];
-
-  let totalStars = 0;
-  let totalForks = 0;
-  const langCounts: Record<string, number> = {};
-
-  for (const repo of repos) {
-    totalStars += repo.stargazers_count || 0;
-    totalForks += repo.forks_count || 0;
-    if (repo.language) {
-      langCounts[repo.language] = (langCounts[repo.language] || 0) + 1;
-    }
-  }
-
-  const totalLangRepos = Object.values(langCounts).reduce((sum, n) => sum + n, 0) || 1;
-  const languages: LanguageBreakdown[] = Object.entries(langCounts)
-    .sort(([, a], [, b]) => b - a)
-    .map(([name, count]) => ({
-      name,
-      count,
-      percentage: Math.round((count / totalLangRepos) * 1000) / 10,
-      color: getLanguageColor(name),
-    }));
-
-  const topRepo = repos.length > 0 ? repos[0] : null;
-
-  const result: GitHubProfileData = {
-    user,
-    repos,
-    languages,
-    totalStars,
-    totalForks,
-    topRepo,
-  };
-
-  setCached(cacheKey, result, CACHE_DEFAULT_TTL_MS);
-  return result;
 }
 
 /**
@@ -442,14 +547,15 @@ export async function fetchContributionCalendar(
           }
         }
       `;
-      const res = await fetch('https://api.github.com/graphql', {
-        method: 'POST',
-        headers: {
-          ...buildGitHubHeaders(resolvedToken),
-          'Content-Type': 'application/json',
+      const res = await fetchGitHubWithRotation(
+        'https://api.github.com/graphql',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, variables: { login: cleanUser } }),
         },
-        body: JSON.stringify({ query, variables: { login: cleanUser } }),
-      });
+        resolvedToken
+      );
 
       if (res.ok) {
         const json = await res.json();
@@ -526,7 +632,10 @@ export async function fetchContributionCalendar(
     // Fall through to honest empty state
   }
 
-  // 3. Honest zeroed state
+  // 3. Serve last good cached calendar if available, else honest zeroed state
+  const stale = getStaleCached<ContributionCalendar>(cacheKey);
+  if (stale) return stale;
+
   const empty = emptyCalendar();
   setCached(cacheKey, empty, CACHE_SHORT_TTL_MS);
   return empty;
@@ -551,56 +660,68 @@ export async function fetchRepoDetails(
   const cached = getCached<RepoDetails>(cacheKey);
   if (cached) return cached;
 
-  const headers = buildGitHubHeaders(token);
   const base = `https://api.github.com/repos/${encodeURIComponent(cleanOwner)}/${encodeURIComponent(cleanRepo)}`;
 
-  const [repoRes, langsRes, readmeRes, treeRes] = await Promise.all([
-    fetch(base, { headers }),
-    fetch(`${base}/languages`, { headers }),
-    fetch(`${base}/readme`, { headers }),
-    fetch(`${base}/git/trees/HEAD?recursive=1`, { headers }),
-  ]);
+  try {
+    const [repoRes, langsRes, readmeRes, treeRes] = await Promise.all([
+      fetchGitHubWithRotation(base, undefined, token),
+      fetchGitHubWithRotation(`${base}/languages`, undefined, token),
+      fetchGitHubWithRotation(`${base}/readme`, undefined, token),
+      fetchGitHubWithRotation(`${base}/git/trees/HEAD?recursive=1`, undefined, token),
+    ]);
 
-  if (!repoRes.ok) {
-    if (repoRes.status === 404) {
-      throw new Error(`Repository "${cleanOwner}/${cleanRepo}" not found`);
+    if (!repoRes.ok) {
+      if (repoRes.status === 404) {
+        throw new GitHubApiError(`Repository "${cleanOwner}/${cleanRepo}" not found`, 404, false);
+      }
+      if (repoRes.status === 403 || repoRes.status === 429) {
+        throw new GitHubApiError('Rate limit reached', repoRes.status, true);
+      }
+      if (repoRes.status === 503 || repoRes.status >= 500) {
+        throw new GitHubApiError('GitHub temporarily unavailable', repoRes.status, false);
+      }
+      throw new GitHubApiError('Unable to fetch repository', repoRes.status, false);
     }
-    throw new Error(`GitHub API error (${repoRes.status}) while fetching ${cleanOwner}/${cleanRepo}`);
-  }
 
-  const repoData = (await repoRes.json()) as GitHubRepo;
-  const languages = langsRes.ok ? ((await langsRes.json()) as Record<string, number>) : {};
+    const repoData = (await repoRes.json()) as GitHubRepo;
+    const languages = langsRes.ok ? ((await langsRes.json()) as Record<string, number>) : {};
 
-  let readme = '';
-  if (readmeRes.ok) {
-    const readmeJson = await readmeRes.json();
-    if (readmeJson?.content && readmeJson.encoding === 'base64') {
-      readme = decodeBase64Utf8(readmeJson.content);
-    } else if (typeof readmeJson?.content === 'string') {
-      readme = readmeJson.content;
+    let readme = '';
+    if (readmeRes.ok) {
+      const readmeJson = await readmeRes.json();
+      if (readmeJson?.content && readmeJson.encoding === 'base64') {
+        readme = decodeBase64Utf8(readmeJson.content);
+      } else if (typeof readmeJson?.content === 'string') {
+        readme = readmeJson.content;
+      }
     }
-  }
 
-  let tree: RepoTreeItem[] = [];
-  let truncatedTree = false;
-  if (treeRes.ok) {
-    const treeJson = await treeRes.json();
-    if (Array.isArray(treeJson?.tree)) {
-      tree = treeJson.tree as RepoTreeItem[];
+    let tree: RepoTreeItem[] = [];
+    let truncatedTree = false;
+    if (treeRes.ok) {
+      const treeJson = await treeRes.json();
+      if (Array.isArray(treeJson?.tree)) {
+        tree = treeJson.tree as RepoTreeItem[];
+      }
+      truncatedTree = Boolean(treeJson?.truncated);
     }
-    truncatedTree = Boolean(treeJson?.truncated);
+
+    const result: RepoDetails = {
+      repo: repoData,
+      languages,
+      readme,
+      tree,
+      truncatedTree,
+    };
+
+    setCached(cacheKey, result, CACHE_DEFAULT_TTL_MS);
+    return result;
+  } catch (err) {
+    const stale = getStaleCached<RepoDetails>(cacheKey);
+    if (stale) return stale;
+    if (err instanceof GitHubApiError) throw err;
+    throw new GitHubApiError('GitHub temporarily unavailable', 503, false);
   }
-
-  const result: RepoDetails = {
-    repo: repoData,
-    languages,
-    readme,
-    tree,
-    truncatedTree,
-  };
-
-  setCached(cacheKey, result, CACHE_DEFAULT_TTL_MS);
-  return result;
 }
 
 /**

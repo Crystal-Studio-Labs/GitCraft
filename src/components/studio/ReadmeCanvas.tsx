@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ProfileConfig } from '@/types/profile';
-import { Eye, Code, Copy, Check, Download, Image as ImageIcon, ExternalLink, Palette } from 'lucide-react';
+import { Eye, Code, Copy, Check, Download, Image as ImageIcon, ExternalLink, Palette, UploadCloud, GitPullRequest, GitCommit } from 'lucide-react';
+import { useSession, signIn } from 'next-auth/react';
 import { SVG_THEMES } from '@/lib/svgThemes';
 
 interface ReadmeCanvasProps {
@@ -60,6 +61,38 @@ export const ReadmeCanvas: React.FC<ReadmeCanvasProps> = ({
   const [svgTheme, setSvgTheme] = useState('default');
   const [embedFormat, setEmbedFormat] = useState<'markdown' | 'html'>('markdown');
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
+  const { data: session } = useSession();
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishMode, setPublishMode] = useState<'pr' | 'commit'>('pr');
+  const [publishing, setPublishing] = useState(false);
+  const [publishResult, setPublishResult] = useState<{ url: string; mode: 'pr' | 'commit'; prNumber?: number } | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [needsReauth, setNeedsReauth] = useState(false);
+
+  const handlePublish = async () => {
+    setPublishing(true);
+    setPublishError(null);
+    setPublishResult(null);
+    setNeedsReauth(false);
+    try {
+      const res = await fetch('/api/v1/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markdown, mode: publishMode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPublishError(data.error || 'Publish failed.');
+        setNeedsReauth(Boolean(data.needsReauth));
+        return;
+      }
+      setPublishResult({ url: data.url, mode: data.mode, prNumber: data.prNumber });
+    } catch {
+      setPublishError('Network error while publishing to GitHub.');
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(markdown);
@@ -198,9 +231,107 @@ export const ReadmeCanvas: React.FC<ReadmeCanvasProps> = ({
               <Download size={13} />
               README.md
             </button>
+            <button
+              type="button"
+              onClick={() => setPublishOpen((v) => !v)}
+              className="btn-secondary rounded-full text-xs px-3.5 py-1.5 flex items-center gap-1.5"
+            >
+              <UploadCloud size={13} />
+              Publish
+            </button>
           </div>
         )}
       </div>
+
+      {publishOpen && activeTab !== 'svg' && (
+        <div
+          className="glass-panel rounded-2xl p-4 flex flex-col gap-3"
+          style={{ border: '1px solid var(--border-light)' }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
+              {session?.user?.login
+                ? `Publish to ${session.user.login}/${session.user.login}/README.md`
+                : 'Optional: Sign in with GitHub to publish directly to your profile repo'}
+            </div>
+            {session?.user?.login ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPublishMode('pr')}
+                  className="rounded-full text-[11px] px-3 py-1 flex items-center gap-1"
+                  style={{
+                    backgroundColor: publishMode === 'pr' ? 'var(--accent)' : 'var(--bg-secondary)',
+                    color: publishMode === 'pr' ? 'var(--text-inverse)' : 'var(--text-muted)',
+                    border: '1px solid var(--border-light)',
+                  }}
+                >
+                  <GitPullRequest size={12} /> Open PR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPublishMode('commit')}
+                  className="rounded-full text-[11px] px-3 py-1 flex items-center gap-1"
+                  style={{
+                    backgroundColor: publishMode === 'commit' ? 'var(--accent)' : 'var(--bg-secondary)',
+                    color: publishMode === 'commit' ? 'var(--text-inverse)' : 'var(--text-muted)',
+                    border: '1px solid var(--border-light)',
+                  }}
+                >
+                  <GitCommit size={12} /> Direct Commit
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePublish}
+                  disabled={publishing}
+                  className="btn-primary rounded-full text-[11px] px-3.5 py-1"
+                >
+                  {publishing ? 'Publishing…' : publishMode === 'pr' ? 'Create PR' : 'Commit README'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => signIn('github')}
+                className="btn-primary rounded-full text-[11px] px-3.5 py-1.5"
+              >
+                Sign in with GitHub (public_repo)
+              </button>
+            )}
+          </div>
+          {publishError && (
+            <div className="flex items-center justify-between gap-2 text-xs" style={{ color: '#f87171' }}>
+              <span>{publishError}</span>
+              {needsReauth && (
+                <button
+                  type="button"
+                  onClick={() => signIn('github')}
+                  className="btn-secondary rounded-full text-[11px] px-3 py-1"
+                >
+                  Re-authorize GitHub
+                </button>
+              )}
+            </div>
+          )}
+          {publishResult && (
+            <div className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--success)' }}>
+              <span>
+                {publishResult.mode === 'pr'
+                  ? `Pull Request #${publishResult.prNumber ?? ''} opened!`
+                  : 'Committed README.md to default branch!'}
+              </span>
+              <a
+                href={publishResult.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline flex items-center gap-1"
+              >
+                View on GitHub <ExternalLink size={11} />
+              </a>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Live Canvas Preview */}
       {activeTab === 'preview' && (

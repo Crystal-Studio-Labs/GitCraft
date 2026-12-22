@@ -6,6 +6,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     GitHub({
       clientId: process.env.GITHUB_CLIENT_ID,
       clientSecret: process.env.GITHUB_CLIENT_SECRET,
+      authorization: {
+        params: {
+          scope: 'read:user public_repo',
+        },
+      },
     }),
   ],
   callbacks: {
@@ -19,6 +24,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = profile.id?.toString();
         token.login = (profile as any).login;
         token.avatarUrl = (profile as any).avatar_url;
+        if (account.access_token) {
+          token.accessToken = account.access_token;
+        }
       }
       return token;
     },

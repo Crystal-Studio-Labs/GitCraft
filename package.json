@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "validate:svg": "node scripts/validate-svg.mjs",
+    "generate:cards": "node scripts/generate-static-cards.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160" role="img" aria-label="GitCraft by Crystal Studio Labs">
+  <defs>
+    <linearGradient id="gw-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1224"/>
+      <stop offset="100%" stop-color="#130f26"/>
+    </linearGradient>
+    <linearGradient id="gw-prism" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Mark -->
+  <g transform="translate(16, 16)">
+    <rect x="0" y="0" width="128" height="128" rx="30" fill="url(#gw-bg)" stroke="url(#gw-prism)" stroke-width="2.5"/>
+    <path d="M 64 20 L 102 42 V 86 L 64 108 L 26 86 V 42 Z" fill="rgba(255,255,255,0.03)" stroke="url(#gw-prism)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 46 44 V 86" fill="none" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/>
+    <path d="M 46 72 C 46 58 82 62 82 48" fill="none" stroke="url(#gw-prism)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="46" cy="44" r="7" fill="#090d1a" stroke="#38bdf8" stroke-width="3.5"/>
+    <circle cx="46" cy="86" r="7" fill="#090d1a" stroke="#818cf8" stroke-width="3.5"/>
+    <circle cx="82" cy="48" r="7" fill="#090d1a" stroke="#ec4899" stroke-width="3.5"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="168" y="88" font-family="'Inter','SF Pro Display','Segoe UI',system-ui,sans-serif" font-size="62" font-weight="800" letter-spacing="-1.5" fill="#f8fafc">Git<tspan fill="url(#gw-prism)">Craft</tspan></text>
+  <text x="171" y="120" font-family="'JetBrains Mono','SF Mono',ui-monospace,monospace" font-size="14" font-weight="600" letter-spacing="3.5" fill="#94a3b8">CRYSTAL STUDIO LABS</text>
+</svg>

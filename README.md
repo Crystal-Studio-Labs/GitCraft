@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚡ GitCraft
+<img src="public/logo.svg" alt="GitCraft Logo" width="96" height="96" />
+
+# GitCraft
 
 **100% Free, Open-Source GitHub Profile, Dynamic SVG Card & README Studio.**  
 Built by **[Crystal Studio Labs](https://github.com/Crystal-Studio-Labs)** with **Next.js 14**, **TypeScript**, **Tailwind CSS**, **Apple Liquid Glass UI**, **Edge SVG Engines**, and **BYOK / Local Ollama AI**.
@@ -119,9 +121,75 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
+## 🔄 Embedding Modes: Live URL vs Committed Static SVGs
+
+GitCraft supports two ways to embed cards in your GitHub profile `README.md`:
+
+| Mode | How it works | Best for |
+| :--- | :--- | :--- |
+| **1. Live URL (Dynamic)** | Embeds `https://<host>/api/v1/section/<section>?...` directly in `<picture>` / `<img>` tags. Legacy `/api/section/*` and `/api/card/*` paths permanently redirect (`308`) to `/api/v1/...`. | Instant updates, zero repo commits, custom hosted instances. |
+| **2. Committed Static SVGs (No Hot-Linking)** | Renders chosen cards to local `.svg` files via CLI or scheduled GitHub Action and commits them into your `<username>/<username>` repository. | Zero runtime dependency on any external host, immune to Camo proxy timeouts or rate limits. |
+
+### Mode 2 Setup: CLI & Scheduled GitHub Action
+
+1. Copy [`templates/github-actions/gitcraft-static-cards.yml`](templates/github-actions/gitcraft-static-cards.yml) to `.github/workflows/gitcraft-static-cards.yml` in your `<username>/<username>` repository.
+2. Customize `--sections`, `--skin`, `--theme`, `--style`, and `--modes` in the workflow, or run the CLI locally:
+
+```bash
+# Render dark + light SVGs locally using GitCraft's engine
+npm run generate:cards -- --username <your-github-username> --sections hero,stats,stack,projects,heatmap --skin liquid-glass --out assets/gitcraft
+
+# Or fetch static SVGs from a hosted GitCraft instance
+node scripts/generate-static-cards.mjs --username <your-github-username> --base-url https://gitcraft-labs.vercel.app --out assets/gitcraft
+```
+
+3. Reference the committed SVGs in your `README.md`:
+
+```markdown
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/gitcraft/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/gitcraft/hero-light.svg" />
+  <img alt="GitHub Hero" src="./assets/gitcraft/hero-dark.svg" />
+</picture>
+```
+
+---
+
+## 🐳 Self-Hosting (Vercel & Docker)
+
+### One-Click Deploy to Vercel
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FCrystal-Studio-Labs%2FGitCraft&env=GITHUB_TOKEN&envDescription=Optional%20GitHub%20token%20to%20raise%20API%20rate%20limits%20from%2060%2Fhr%20to%205%2C000%2Fhr&project-name=gitcraft&repository-name=GitCraft)
+
+### Docker / Docker Compose
+
+```bash
+# Optional: configure GITHUB_TOKEN or OAuth keys in .env.local
+cp .env.local.example .env.local
+
+# Build and start on http://localhost:3000
+docker compose up -d --build
+```
+
+See [`.env.local.example`](.env.local.example) for all supported environment variables (`GITHUB_TOKEN`, `GITHUB_TOKENS`, `AUTH_URL`, `AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`).
+
+---
+
 ## 📚 Documentation & License
 
+- **[Theme & Skin Specification (`docs/THEME_SPEC.md`)](docs/THEME_SPEC.md)** — Token contract (colors, fonts, radii, motion) for adding new skins.
 - **[Engineering Handoff Guide (`handoff.md`)](handoff.md)** — Directory map, extension patterns, and next steps for contributors.
 - **[Research & Architecture Blueprint (`research.md`)](research.md)** — Competitive analysis and open-source replication architecture.
 - **[Contributing Guide (`CONTRIBUTING.md`)](CONTRIBUTING.md)** — How to add new skins, themes, templates, and run checks.
 - Released under the **[MIT License](LICENSE)**.
+
+---
+
+## 🙏 Credits
+
+GitCraft is an independent open-source project by **Crystal Studio Labs** and is not affiliated with or endorsed by any third-party profile service. We gratefully acknowledge the open-source projects that inspired the ecosystem:
+
+- [`anuraghazra/github-readme-stats`](https://github.com/anuraghazra/github-readme-stats) — for pioneering dynamic GitHub SVG stat cards.
+- [`DenverCoder1/github-readme-streak-stats`](https://github.com/DenverCoder1/github-readme-streak-stats) — for popularizing contribution streak cards.
+- [`Platane/snk`](https://github.com/Platane/snk) & [`ryo-ma/github-profile-trophy`](https://github.com/ryo-ma/github-profile-trophy) — for creative animated contribution & trophy visualizations.
+- [Next.js](https://nextjs.org/), [NextAuth.js](https://authjs.dev/), [Tailwind CSS](https://tailwindcss.com/), and [Lucide](https://lucide.dev/).
